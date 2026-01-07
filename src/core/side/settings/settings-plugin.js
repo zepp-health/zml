@@ -1,4 +1,5 @@
 import { settingsLib } from './side-settings.js'
+import { delay } from '../../../shared/defer.js'
 
 export function settingsPlugin() {
   return {
@@ -9,7 +10,10 @@ export function settingsPlugin() {
 
       if (typeof sideService !== 'undefined') {
         if (sideService.launchReasons.settingsChanged) {
-          this._onSettingsChange?.(sideService.launchArgs)
+          // this._onSettingsChange?.(sideService.launchArgs)
+          delay(1).then(() => {
+            this._onSettingsChange?.(sideService.launchArgs)
+          })
         }
       }
     },
