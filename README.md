@@ -79,162 +79,47 @@ See [examples/helloworld1](./examples/helloworld1)
 
 ### request APIs
 
-APIs related to communication with the phone
+`this.request(data, opts?)` returns the peer’s reply and accepts timeout and encoding options. `this.call(data)` sends a one-way notification and returns `Promise<void>`. If a page is destroyed, sends waiting for the handshake are skipped and pending requests reject. The example handles errors for both operations.
 
-1. Use request, call to send data
-2. Use onRequest, onCall to receive data
-
-#### Use in app.js
-
-```javascript
+```js
+// app.js
 import { BaseApp } from '@zeppos/zml/base-app'
 
-App(
-  BaseApp({
-    globalData: {},
-    onCreate() {},
-    onDestroy() {},
-  }),
-)
+App(BaseApp())
 ```
 
-#### Use in page module
-
-```javascript
+```js
+// page.js
 import { BasePage } from '@zeppos/zml/base-page'
-Page(
-  BasePage({
-    build() {},
 
-    onInit() {
-      this.getDataFromMobile()
-    },
-
-    getDataFromMobile() {
-      return this.request({
-        method: 'your.method1',
-        params: {
-          param1: 'param1',
-          param2: 'param2',
-        },
-      })
-        .then((result) => {
-          // receive your data
-          console.log('result=>', result)
-        })
-        .catch((error) => {
-          // receive your error
-          console.error('error=>', error)
-        })
-    },
-    notifyMobile() {
-      this.call({
-        method: 'your.method3',
-        params: {
-          param1: 'param1',
-          param2: 'param2',
-        },
-      })
-    },
-    onRequest(req, res) {
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
-      if (req.method === 'your.method2') {
-        // do something
-        console.log('req=>', JSON.string(req))
-        res(null, {
-          test: 1,
-        })
-      } else {
-        res('error happened')
-      }
-    },
-    onCall(data) {
-      // no reply
-      if (req.method === 'your.method4') {
-        // do something
-        console.log('req=>', JSON.string(data))
-      }
-    },
-    onDestroy() {
-      console.log('page onDestroy invoked')
-    },
-  }),
-)
+Page(BasePage({
+  async onInit() {
+    try {
+      const status = await this.request({ method: 'status' }, { timeout: 5000 })
+      this.log(status)
+      await this.call({ method: 'statusSeen', params: { status } })
+    } catch (error) {
+      this.error(error)
+    }
+  },
+}))
 ```
 
-#### Use in sideService module
-
-```javascript
+```js
+// side-service.js
 import { BaseSideService } from '@zeppos/zml/base-side'
 
-AppSideService(
-  BaseSideService({
-    onInit() {
-
-    },
-    onRun() {
-
-    },
-    getDataFromDevice() {
-      return this.request({
-        method: 'your.method2',
-        params: {
-          param1: 'param1',
-          param2: 'param2'
-        }
-      })
-        .then((result) => {
-          // receive your data
-          console.log('result=>', result)
-        })
-        .catch((error) => {
-          // receive your error
-          console.error('error=>', error)
-        })
-    },
-    notifyDevice() {
-      this.call({
-        method: 'your.method4',
-        params: {
-          param1: 'param1',
-          param2: 'param2'
-        }
-      })
-    },
-    onRequest(req, res) {
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
-      if (req.method === 'your.method1') {
-        // do something
-        res(null, {
-          test: 1
-        })
-      } else {
-        res('error happened')
-      }
-    },
-    onCall(data) {
-      onCall(data) {
-      // no reply
-      if (req.method === 'your.method3') {
-        // do something
-      }
-    },
-
-    },
-    onDestroy() {
-
-    }
-  }),
-)
+AppSideService(BaseSideService({
+  onRequest(req, reply) {
+    if (req.method === 'status') reply(null, 'ready')
+  },
+  onCall(data) {
+    if (data.method === 'statusSeen') this.log(data.params.status)
+  },
+}))
 ```
-See [examples/helloworld2](./examples/helloworld2)
 
+See the [API reference](./docs/api.md) for options, callbacks and cleanup, and the [plugin guide](./docs/plugin.md) for dependencies, lifecycle and App Service permissions.
 
 ### More complex example
 

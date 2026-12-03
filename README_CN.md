@@ -79,170 +79,47 @@ AppSideService(BaseSideService())
 
 ### request APIs
 
-跟手机通信相关api
+`this.request(data, opts?)` 返回对端的回复，可设置超时和编码。`this.call(data)` 发送单向通知，返回 `Promise<void>`。页面销毁时，等待握手的消息会跳过发送，未完成的请求会被拒绝。示例在调用处处理这两种发送的错误。
 
-1. 使用 request, call 发送数据
-2. 使用 onRequest, onCall 接受数据
-
-#### app.js 中使用
-
-```javascript
+```js
+// app.js
 import { BaseApp } from '@zeppos/zml/base-app'
 
-App(
-  BaseApp({
-    globalData: {},
-    onCreate() {},
-    onDestroy() {},
-  }),
-)
+App(BaseApp())
 ```
 
-#### page 模块中使用
-
-```javascript
+```js
+// page.js
 import { BasePage } from '@zeppos/zml/base-page'
-Page(
-  BasePage({
-    build() {},
 
-    onInit() {
-      this.getDataFromMobile()
-    },
-
-    getDataFromMobile() {
-      return this.request({
-        method: 'your.method1',
-        params: {
-          param1: 'param1',
-          param2: 'param2',
-        },
-      })
-        .then((result) => {
-          // receive your data
-          console.log('result=>', result)
-        })
-        .catch((error) => {
-          // receive your error
-          console.error('error=>', error)
-        })
-    },
-
-    notifyMobile() {
-      this.call({
-        method: 'your.method3',
-        params: {
-          param1: 'param1',
-          param2: 'param2',
-        },
-      })
-    },
-
-    onRequest(req, res) {
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
-      if (req.method === 'your.method2') {
-        // do something
-        console.log('req=>', JSON.string(req))
-        res(null, {
-          test: 1,
-        })
-      } else {
-        res('error happened')
-      }
-    },
-
-    onCall(data) {
-     // no reply
-     if (req.method === 'your.method4') {
-       // do something
-       console.log('req=>', JSON.string(data))
-     }
-    },
-
-    onDestroy() {
-      console.log('page onDestroy invoked')
-    },
-  }),
-)
+Page(BasePage({
+  async onInit() {
+    try {
+      const status = await this.request({ method: 'status' }, { timeout: 5000 })
+      this.log(status)
+      await this.call({ method: 'statusSeen', params: { status } })
+    } catch (error) {
+      this.error(error)
+    }
+  },
+}))
 ```
 
-#### sideService 模块中使用
-
-```javascript
+```js
+// side-service.js
 import { BaseSideService } from '@zeppos/zml/base-side'
 
-AppSideService(
-  BaseSideService({
-    onInit() {
-
-    },
-    onRun() {
-
-    },
-    getDataFromDevice() {
-      return this.request({
-        method: 'your.method2',
-        params: {
-          param1: 'param1',
-          param2: 'param2'
-        }
-      })
-        .then((result) => {
-          // receive your data
-          console.log('result=>', result)
-        })
-        .catch((error) => {
-          // receive your error
-          console.error('error=>', error)
-        })
-    },
-
-    notifyDevice() {
-      this.call({
-        method: 'your.method4',
-        params: {
-          param1: 'param1',
-          param2: 'param2'
-        }
-      })
-    },
-
-    onRequest(req, res) {
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
-      if (req.method === 'your.method1') {
-        // do something
-        res(null, {
-          test: 1
-        })
-      } else {
-        res('error happened')
-      }
-    },
-
-    onCall(data) {
-      onCall(data) {
-      // no reply
-      if (req.method === 'your.method3') {
-        // do something
-      }
-    },
-
-    },
-    onDestroy() {
-
-    }
-  }),
-)
+AppSideService(BaseSideService({
+  onRequest(req, reply) {
+    if (req.method === 'status') reply(null, 'ready')
+  },
+  onCall(data) {
+    if (data.method === 'statusSeen') this.log(data.params.status)
+  },
+}))
 ```
 
-查看 [examples/helloworld2](./examples/helloworld2)
-
+完整参数、回调和资源释放示例见 [API 参考](./docs/zh/api.md)。插件依赖、生命周期和 App Service 权限见[插件指南](./docs/zh/plugin.md)。
 
 ### 更复杂的例子
 
