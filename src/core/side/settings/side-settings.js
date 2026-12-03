@@ -4,8 +4,8 @@ export const settingsLib = {
     settings.settingsStorage.addListener('change', cb)
     return this
   },
-  offChange() {
-    settings.settingsStorage.removeListener('change')
+  offChange(cb) {
+    settings.settingsStorage.removeListener('change', cb)
     return this
   },
   getItem(i) {

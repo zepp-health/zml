@@ -24,4 +24,6 @@ export function stringify(obj) {
   return parts.join('&')
 }
 
-export const parse = _r('@zos/utils').qs.parse
+export function parse(query) {
+  return _r('@zos/utils').qs.parse(query)
+}

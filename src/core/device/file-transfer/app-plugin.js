@@ -1,14 +1,33 @@
 import { fileTransferLib } from './device-file-transfer.js'
 
-export function appPlugin(opts) {
+const owners = new WeakMap()
+
+export function appPlugin() {
+  let globalData
   return {
     onCreate() {
-      fileTransferLib.init()
-      this.globalData.fileTransferLib = fileTransferLib
-      fileTransferLib.onFile(this.onReceivedFile?.bind(this))
+      globalData = this.globalData
+      this._releaseFileTransfer = fileTransferLib.acquire(
+        this.onReceivedFile?.bind(this),
+      )
+      owners.set(globalData, (owners.get(globalData) || 0) + 1)
+      globalData.fileTransferLib = fileTransferLib
     },
     onDestroy() {
-      fileTransferLib.offFile()
+      if (!this._releaseFileTransfer) return
+      try {
+        this._releaseFileTransfer()
+      } finally {
+        this._releaseFileTransfer = null
+        const remaining = owners.get(globalData) - 1
+        if (remaining) owners.set(globalData, remaining)
+        else {
+          owners.delete(globalData)
+          if (globalData.fileTransferLib === fileTransferLib)
+            delete globalData.fileTransferLib
+        }
+        globalData = undefined
+      }
     },
     sendFile(path, opts) {
       return fileTransferLib.sendFile(path, opts)
@@ -17,3 +36,5 @@ export function appPlugin(opts) {
 }
 
 export const API_LEVEL = __API_LEVEL__
+
+appPlugin.pluginId = 'zml.file-transfer'

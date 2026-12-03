@@ -3,20 +3,13 @@ import { fileTransferLib } from './side-file-transfer.js'
 export function fileTransferPlugin() {
   return {
     onInit() {
-      fileTransferLib.init()
-      this._onReceivedFile = this.onReceivedFile?.bind(this)
-      fileTransferLib.onSideServiceFileFinished(this._onReceivedFile)
-
-      if (typeof sideService !== 'undefined') {
-        if (sideService.launchReasons.fileTransfer) {
-          fileTransferLib.emitFile()
-        }
-      }
+      this._releaseFileTransfer = fileTransferLib.acquire(
+        this.onReceivedFile?.bind(this),
+      )
     },
     onDestroy() {
-      if (this._onReceivedFile) {
-        fileTransferLib.offFile(this._onReceivedFile)
-      }
+      this._releaseFileTransfer?.()
+      this._releaseFileTransfer = null
     },
     sendFile(path, opts) {
       return fileTransferLib.sendFile(path, opts)
@@ -25,3 +18,5 @@ export function fileTransferPlugin() {
 }
 
 export const API_LEVEL = __API_LEVEL__
+
+fileTransferPlugin.pluginId = 'zml.file-transfer'

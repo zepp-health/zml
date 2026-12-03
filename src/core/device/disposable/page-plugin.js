@@ -1,7 +1,10 @@
 import { ModuleGlobalThis, getModuleId } from '../../common/global.js'
-import { getAppGlobalModules } from '../utils.js'
-
-const [{ IDisposable, Disposable }] = getAppGlobalModules('Dispose')
+import {
+  IDisposable,
+  Disposable,
+  getAppDisposer,
+  getModuleDisposer,
+} from './index.js'
 
 class ZeppOSDisposeObj {
   constructor(id) {
@@ -21,18 +24,25 @@ export function pagePlugin(opt) {
   const disposer = (opt[Disposable.dispose] = new DisposeClass(getModuleId()))
   _g.setValue(Disposable.dispose, disposer)
 
+  const parent = getAppDisposer()
+  const release = Disposable.create(() => {
+    Disposable.safeDispose(disposer)
+    if (_g.getValue(Disposable.dispose) === disposer)
+      _g.deleteKey(Disposable.dispose)
+  })
+  // Older App bundles provide page-local disposal only.
+  if (parent?.unregisterForDispose) parent.registerForDispose(release)
   return {
     onDestroy() {
-      Disposable.safeDispose(disposer)
-      delete _g.deleteKey(Disposable.dispose)
+      parent?.unregisterForDispose?.(release)
+      Disposable.safeDispose(release)
     },
   }
 }
 
-export function getModuleDisposer() {
-  return new ModuleGlobalThis().getValue(Disposable.dispose)
-}
-
-export { Disposable }
+export { Disposable, getModuleDisposer }
 
 export const API_LEVEL = __API_LEVEL__
+
+pagePlugin.pluginId = 'zml.disposable'
+pagePlugin.requires = ['zml.global']

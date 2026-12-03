@@ -31,7 +31,8 @@ export default defineConfig({
             text: '文档',
             items: [
               { text: '开始', link: './getting-started' },
-              { text: 'API 参考', link: './api' }
+              { text: 'API 参考', link: './api' },
+              { text: '插件系统架构', link: '/zh/plugin' }
             ]
           },
           {
@@ -75,7 +76,8 @@ export default defineConfig({
         text: 'Docs',
         items: [
           { text: 'Getting Started', link: '/getting-started' },
-          { text: 'API Reference', link: '/api' }
+          { text: 'API Reference', link: '/api' },
+          { text: 'Plugin architecture', link: '/plugin' }
         ]
       },
       {

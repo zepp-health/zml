@@ -6,11 +6,11 @@ export const fileSystem = {
     return fs.writeFile(path, data, opt)
   },
   onInputFile(cb) {
-    fs.on('inputFile', cb)
+    if (typeof fs !== 'undefined') fs.on('inputFile', cb)
     return this
   },
   offInputFile(cb) {
-    fs.off('inputFile', cb)
+    if (typeof fs !== 'undefined') fs.off('inputFile', cb)
     return this
   },
 }

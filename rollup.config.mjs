@@ -198,6 +198,7 @@ export default [
     plugins: [
       replace({
         preventAssignment: true,
+        __API_LEVEL__: "'3.0'",
         __DEBUG__: process.env.NODE_ENV === 'production' ? undefined : true,
       }),
       nodeResolve(),
@@ -214,6 +215,7 @@ export default [
     plugins: [
       replace({
         preventAssignment: true,
+        __API_LEVEL__: "'3.0'",
         __DEBUG__: process.env.NODE_ENV === 'production' ? undefined : true,
       }),
       nodeResolve(),
@@ -230,6 +232,7 @@ export default [
     plugins: [
       replace({
         preventAssignment: true,
+        __API_LEVEL__: "'3.0'",
         __DEBUG__: process.env.NODE_ENV === 'production' ? undefined : true,
       }),
       nodeResolve(),
@@ -342,6 +345,12 @@ export default [
       }),
       nodeResolve(),
       commonjs(),
+      alias({
+        entries: [
+          { find: './promise.js', replacement: './promise-1.0.js' },
+          { find: './setTimeout.js', replacement: './device-setTimeout-1.0.js' },
+        ],
+      }),
     ],
   },
   {
@@ -359,6 +368,12 @@ export default [
       }),
       nodeResolve(),
       commonjs(),
+      alias({
+        entries: [
+          { find: './promise.js', replacement: './promise-2.0.js' },
+          { find: './setTimeout.js', replacement: './device-setTimeout-2.0.js' },
+        ],
+      }),
     ],
   },
   {
@@ -378,36 +393,24 @@ export default [
       commonjs(),
     ],
   },
-  {
+  ...['1.0', '2.0', '3.0'].map((level) => ({
     input: 'src/core/side/messaging/messaging-plugin.js',
-    output: [
-      {
-        file: dist1 + 'module/messaging/plugin/side.js',
-        format: 'es',
-        plugins,
-      },
-      {
-        file: dist2 + 'module/messaging/plugin/side.js',
-        format: 'es',
-        plugins,
-      },
-      {
-        file: dist3 + 'module/messaging/plugin/side.js',
-        format: 'es',
-        plugins,
-      },
-    ],
+    output: { file: `dist/${level}/module/messaging/plugin/side.js`, format: 'es', plugins },
     plugins: [
       replace({
         preventAssignment: true,
         __DEBUG__: process.env.NODE_ENV === 'production' ? undefined : true,
-        __API_LEVEL__: `'3.0'`,
+        __API_LEVEL__: JSON.stringify(level),
       }),
       nodeResolve(),
       commonjs(),
     ],
-  },
+  })),
   /* #endregion */
+  ...['app', 'page'].map((host) => ({
+    input: `src/core/device/global/${host}-plugin.js`,
+    output: { file: `${dist3}module/global/plugin/${host}.js`, format: 'es', plugins },
+  })),
   /* #region  disposable 3.0 */
   {
     input: 'src/core/device/disposable/index.js',

@@ -7,7 +7,7 @@ import { isZeppOS } from '../shared/platform.js'
 import { setTimeout, clearTimeout } from './setTimeout.js'
 import { Promise } from './promise.js'
 import { Buffer } from './buffer.js'
-import { isPlainObject } from './utils.js'
+import { isBinary, isPlainObject } from './utils.js'
 
 const logger = isZeppOS()
   ? Logger.getLogger('device-message')
@@ -86,156 +86,152 @@ export const MessagePayloadOpCode = {
 
 let traceId = 10000
 export function genTraceId() {
-  const r = traceId++
+  const r = traceId
+  traceId = (traceId + 1) >>> 0
   DEBUG && logger.debug('get requestId %d', r)
   return r
 }
 
 let spanId = 1000
 export function genSpanId() {
-  return spanId++
+  const id = spanId
+  spanId = (spanId + 1) >>> 0
+  return id
+}
+
+function wireBytes(buf) {
+  return buf.byteOffset === 0 && buf.byteLength === buf.buffer.byteLength
+    ? buf.buffer
+    : buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
 }
 
 export function getTimestamp(t = Date.now()) {
   return t % 10000000
 }
 
-class Session extends EventBus {
-  constructor(id, type, size, ctx) {
-    super()
-    this.id = id
-    this.type = type // payloadType
-    this.ctx = ctx
-    this.chunks = []
-    this.count = -1
-    this.finishChunk = null
-    this.size = size
-    this.receivedSize = 0
-  }
-
-  addChunk(payload) {
-    this.receivedSize += payload.payloadLength
-    if (payload.opCode === MessagePayloadOpCode.Finished) {
-      this.count = payload.seqId + 1
-      this.finishChunk = payload
-    }
-
-    if (payload.payloadLength !== payload.payload.byteLength) {
-      DEBUG &&
-        logger.error(
-          'receive chunk data length error, expect %d but %d',
-          payload.payloadLength,
-          payload.payload.byteLength,
-        )
-      this.emit(
-        'error',
-        Error(
-          `receive chunk data length error, expect ${payload.payloadLength} but ${payload.payload.byteLength}`,
-        ),
-      )
-      return
-    }
-
-    this.chunks.push(payload)
-    this.checkIfReceiveAllChunks()
-  }
-
-  checkIfReceiveAllChunks() {
-    if (this.count !== this.chunks.length) return
-    if (!this.finishChunk) return
-    if (this.size !== this.receivedSize) return
-
-    this.chunks.sort((a, b) => a.seqId - b.seqId)
-
-    let bufList = []
-
-    for (let i = 0; i < this.count; i++) {
-      const chunk = this.chunks[i]
-
-      if (!chunk || chunk.seqId !== i) {
-        bufList = null
-        this.releaseBuf()
-        this.emit('error', Error('receive data error'))
-        return
-      }
-
-      bufList.push(chunk.payload)
-    }
-
-    this.chunks = []
-    this.finishChunk.payload = Buffer.concat(bufList)
-    bufList = null
-
-    this.finishChunk.payloadLength = this.finishChunk.payload.byteLength
-
-    if (this.finishChunk.totalLength !== this.finishChunk.payloadLength) {
-      DEBUG &&
-        logger.error(
-          'receive full data length error, expect %d but %d',
-          this.finishChunk.payloadLength,
-          this.finishChunk.payload.byteLength,
-        )
-      this.emit(
-        'error',
-        Error(
-          `receive full data length error, expect ${this.finishChunk.payloadLength} but ${this.finishChunk.payload.byteLength}`,
-        ),
-      )
-      return
-    }
-
-    this.emit('data', this.finishChunk)
-  }
-
-  releaseBuf() {
-    this.chunks = []
-    this.finishChunk = null
-    this.count = 0
-    this.size = 0
-    this.receivedSize = 0
-  }
-}
+const REQUEST_TIMEOUT = 60000
 
 class SessionMgr {
   constructor() {
     this.sessions = new Map()
   }
 
-  key(session) {
-    return `${session.id}:${session.type}`
+  accept(frame) {
+    const {
+      traceId,
+      payloadType,
+      spanId,
+      seqId,
+      totalLength,
+      payloadLength,
+      opCode,
+    } = frame
+    const key = `${traceId}:${payloadType}:${spanId}`
+    let session = this.sessions.get(key)
+    const finished = opCode === MessagePayloadOpCode.Finished
+    if (
+      (!finished && opCode !== MessagePayloadOpCode.Continued) ||
+      payloadLength !== frame.payload.byteLength ||
+      payloadLength > totalLength ||
+      (totalLength === 0
+        ? !finished || seqId !== 0
+        : !payloadLength || seqId >= totalLength) ||
+      (session &&
+        (session.totalLength !== totalLength ||
+          session.contentType !== frame.contentType ||
+          session.dataType !== frame.dataType))
+    ) {
+      this.drop(key)
+      throw new Error('Inconsistent message fragment')
+    }
+    if (!session && finished && seqId === 0) {
+      if (payloadLength !== totalLength) throw new Error('Incomplete message')
+      return frame
+    }
+    if (!session) {
+      session = {
+        traceId,
+        payloadType,
+        totalLength,
+        contentType: frame.contentType,
+        dataType: frame.dataType,
+        parts: new Map(),
+        bytes: 0,
+        last: null,
+        maxSeq: -1,
+        timer: undefined,
+      }
+      this.sessions.set(key, session)
+    }
+
+    if (
+      (session.last &&
+        (seqId > session.last.seqId ||
+          (finished && seqId !== session.last.seqId))) ||
+      (finished && seqId < session.maxSeq)
+    ) {
+      this.drop(key)
+      throw new Error('Invalid final fragment')
+    }
+    if (session.parts.has(seqId)) {
+      const previous = session.parts.get(seqId)
+      if (
+        finished !== (session.last?.seqId === seqId) ||
+        previous.byteLength !== payloadLength ||
+        previous.some((byte, i) => byte !== frame.payload[i])
+      ) {
+        this.drop(key)
+        throw new Error('Conflicting fragment operation')
+      }
+      return
+    }
+    session.parts.set(seqId, frame.payload)
+    session.maxSeq = Math.max(session.maxSeq, seqId)
+    session.bytes += payloadLength
+    if (finished) session.last = frame
+
+    const complete =
+      session.last && session.parts.size === session.last.seqId + 1
+    if (
+      session.bytes > totalLength ||
+      (complete && session.bytes !== totalLength)
+    ) {
+      this.drop(key)
+      throw new Error('Inconsistent message length')
+    }
+    if (complete) {
+      this.drop(key)
+      const parts = []
+      for (let i = 0; i < session.parts.size; i++)
+        parts.push(session.parts.get(i))
+      return {
+        ...session.last,
+        payload: Buffer.concat(parts),
+        payloadLength: totalLength,
+      }
+    }
+    if (session.timer !== undefined) clearTimeout(session.timer)
+    session.timer = setTimeout(() => this.drop(key), REQUEST_TIMEOUT)
   }
 
-  newSession(id, type, size, ctx) {
-    const newSession = new Session(id, type, size, ctx)
-    this.sessions.set(this.key(newSession), newSession)
-    return newSession
+  drop(key) {
+    const session = this.sessions.get(key)
+    if (session?.timer !== undefined) clearTimeout(session.timer)
+    this.sessions.delete(key)
   }
 
-  destroy(session) {
-    session.releaseBuf()
-    this.sessions.delete(this.key(session))
-  }
-
-  has(id, type) {
-    return this.sessions.has(
-      this.key({
-        id,
-        type,
-      }),
-    )
-  }
-
-  getById(id, type) {
-    return this.sessions.get(
-      this.key({
-        id,
-        type,
-      }),
-    )
+  dropResponse(traceId) {
+    for (const [key, session] of this.sessions) {
+      if (
+        session.traceId === traceId &&
+        session.payloadType === MessagePayloadType.Response
+      )
+        this.drop(key)
+    }
   }
 
   clear() {
-    this.sessions.clear()
+    for (const key of this.sessions.keys()) this.drop(key)
   }
 }
 
@@ -288,12 +284,14 @@ export class MessageBuilder extends EventBus {
     this.sendMsg = this.getSafeSend()
     this.chunkSize = MESSAGE_PAYLOAD
     this.handlers = new Map()
+    this.lastCancellation = null
 
     this.shakeTask = null
     this.waitingShakePromise = null
     this.shakeStatus = ShakeStatus.start
     this.shakeTimer = 0
 
+    this.connection = 0
     this.sessionMgr = new SessionMgr()
 
     // 控制 response 的响应
@@ -301,28 +299,16 @@ export class MessageBuilder extends EventBus {
       this.onResponse(resp)
     })
 
-    ble?.addListener((status) => {
-      this.emit('bleStatusChanged', status)
-    })
+    this.onDeviceMessage = (message) => this.onMessage(message)
 
     this.on('bleStatusChanged', (status) => {
       DEBUG && logger.debug('ble change to=>', status)
 
       if (!status) {
         logger.error('ble disconnect')
-        if (this.shakeTask) {
-          this.shakeTask.reject(
-            new MessageError(MessageErrorCode.BLE_CLOSE, 'ble disconnect'),
-          )
-          this.shakeStatus = ShakeStatus.failure
-        }
-
-        for(const [_, v] of Object.entries(this.handlers)) {
-          v.task.reject(
-            new MessageError(MessageErrorCode.BLE_CLOSE, 'ble disconnect')
-          )
-        }
-        this.handlers.clear()
+        this.resetConnection(
+          new MessageError(MessageErrorCode.BLE_CLOSE, 'ble disconnect'),
+        )
       }
     })
   }
@@ -333,11 +319,13 @@ export class MessageBuilder extends EventBus {
     }
 
     this.shakeTask = Deferred()
-    this.waitingShakePromise = this.shakeTask.promise
+    const promise = this.shakeTask.promise
+    this.waitingShakePromise = promise
     this.shakeStatus = ShakeStatus.start
     this.clearShakeTimer()
 
     this.shakeTimer = setTimeout(() => {
+      this.shakeTimer = 0
       this.shakeStatus = ShakeStatus.failure
       this.shakeTask.reject(
         new MessageError(MessageErrorCode.SHAKE_TIME_OUT, 'shake timeout'),
@@ -346,19 +334,15 @@ export class MessageBuilder extends EventBus {
 
     try {
       this.errorIfBleDisconnect()
+      this.shakeStatus = ShakeStatus.pending
+      this.sendShake()
     } catch (error) {
-      logger.error('error ble disconnect %j', error)
-      this.shakeTask.reject(
-        new MessageError(MessageErrorCode.BLE_CLOSE, 'ble disconnect'),
-      )
+      this.clearShakeTimer()
       this.shakeStatus = ShakeStatus.failure
-      return this.waitingShakePromise
+      this.shakeTask?.reject(error)
     }
 
-    this.shakeStatus = ShakeStatus.pending
-    this.sendShake()
-
-    return this.waitingShakePromise
+    return promise
   }
 
   clearShakeTimer() {
@@ -394,39 +378,66 @@ export class MessageBuilder extends EventBus {
   }
 
   connect(cb) {
-    this.on('message', (message) => {
-      this.onMessage(message)
-    })
-
-    this.ble &&
-      this.ble.createConnect((index, data, size) => {
-        DEBUG &&
-          logger.warn(
-            '[RAW] [R] receive index=>%d size=>%d bin=>%s',
-            index,
-            size,
-            bin2hex(data),
-          )
-        this.onFragmentData(data)
+    if (!this.deviceConnected) {
+      const registration = {}
+      this.deviceConnected = registration
+      this.on('message', this.onDeviceMessage)
+      this.onBleStatus = (status) => {
+        if (this.deviceConnected === registration)
+          this.emit('bleStatusChanged', status)
+      }
+      this.ble?.addListener(this.onBleStatus)
+      this.ble?.createConnect((index, data, size) => {
+        if (this.deviceConnected !== registration) return
+        const bytes = ArrayBuffer.isView(data)
+          ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+          : new Uint8Array(data)
+        const frame =
+          typeof size === 'number' && size < data.byteLength
+            ? bytes.subarray(0, size)
+            : data
+        this.onFragmentData(frame)
       })
+    }
 
     cb && cb(this)
   }
 
   disConnect(cb) {
     DEBUG && logger.debug('app ble disconnect')
-    this.sendClose()
-    this.off('message')
-    this.handlers.clear()
-    this.ble && this.ble.disConnect()
-
+    const connected = this.deviceConnected || this.peerSocket
+    try {
+      if (connected) this.sendClose()
+    } finally {
+      this.resetConnection()
+      if (this.deviceConnected) {
+        this.deviceConnected = false
+        this.off('message', this.onDeviceMessage)
+        try {
+          this.ble?.removeListener?.(this.onBleStatus)
+        } finally {
+          this.onBleStatus = null
+          this.ble?.disConnect()
+        }
+      }
+      if (this.peerSocket) {
+        this.peerSocket.removeListener('message', this.peerListener)
+        this.peerSocket.removeListener('close', this.peerClose)
+        this.peerSocket.removeListener('open', this.peerOpen)
+        this.peerSocket = null
+        this.peerListener = null
+        this.peerClose = null
+        this.peerOpen = null
+      }
+    }
     cb && cb(this)
   }
 
   listen(cb) {
     this.appSidePort = globalThis.getApp().port2
-    messaging &&
-      messaging.peerSocket.addListener('message', (message) => {
+    if (!this.peerSocket) {
+      this.peerSocket = messaging.peerSocket
+      this.peerListener = (message) => {
         DEBUG &&
           logger.warn(
             '[RAW] [R] receive size=>%d bin=>%s',
@@ -434,7 +445,15 @@ export class MessageBuilder extends EventBus {
             bin2hex(message),
           )
         this.onMessage(message)
-      })
+      }
+      this.peerClose = () => this.resetConnection()
+      this.peerOpen = () => {
+        this.waitingShakePromise = Promise.resolve()
+      }
+      this.peerSocket.addListener('message', this.peerListener)
+      this.peerSocket.addListener('close', this.peerClose)
+      this.peerSocket.addListener('open', this.peerOpen)
+    }
 
     this.waitingShakePromise = Promise.resolve()
     cb && cb(this)
@@ -492,6 +511,8 @@ export class MessageBuilder extends EventBus {
 
   sendShake() {
     logger.info('shake send')
+    if (this.isSide)
+      return (this.peerSocket || messaging.peerSocket).sendShake()
     const shake = this.buildShake()
     this.sendMsg(shake)
   }
@@ -511,6 +532,8 @@ export class MessageBuilder extends EventBus {
 
   sendClose() {
     DEBUG && logger.info('close send')
+    if (this.isSide)
+      return (this.peerSocket || messaging.peerSocket).sendClose?.()
     const close = this.buildClose()
     this.sendMsg(close)
   }
@@ -575,11 +598,11 @@ export class MessageBuilder extends EventBus {
       logger.warn(
         '[RAW] [S] send size=%d bin=%s',
         buf.byteLength,
-        bin2hex(buf.buffer),
+        bin2hex(wireBytes(buf)),
       )
-    const result = this.ble.send(buf.buffer, buf.byteLength)
+    const result = this.ble.send(wireBytes(buf), buf.byteLength)
 
-    if (!result) {
+    if (result === false || (typeof result === 'number' && result < 0)) {
       throw Error('send message error')
     }
   }
@@ -590,9 +613,12 @@ export class MessageBuilder extends EventBus {
       logger.warn(
         '[RAW] [S] send size=%d bin=%s',
         buf.byteLength,
-        bin2hex(buf.buffer),
+        bin2hex(wireBytes(buf)),
       )
-    messaging.peerSocket.send(buf.buffer)
+    if (
+      (this.peerSocket || messaging.peerSocket).send(wireBytes(buf)) === false
+    )
+      throw new Error('peerSocket.send failed')
   }
 
   // 通用获取逻辑
@@ -609,98 +635,44 @@ export class MessageBuilder extends EventBus {
     { requestId, dataBin, type, contentType, dataType },
     { messageType = MessageType.Data } = {},
   ) {
-    const headerSize = 0
-    const hmDataSize = HM_MESSAGE_PROTO_PAYLOAD
-    const userDataLength = dataBin.byteLength
-
-    let offset = 0
-    const _buf = Buffer.alloc(hmDataSize)
-    const traceId = requestId ? requestId : genTraceId()
+    const totalLength = dataBin.byteLength
+    const traceId = requestId ?? genTraceId()
     const spanId = genSpanId()
-    let seqId = 0
-
-    const count = Math.ceil(userDataLength / hmDataSize)
-
-    function genSeqId() {
-      return seqId++
-    }
-
-    for (let i = 1; i <= count; i++) {
+    const count = Math.max(1, Math.ceil(totalLength / HM_MESSAGE_PROTO_PAYLOAD))
+    const connection = this.connection
+    for (let seqId = 0; seqId < count; seqId++) {
+      if (connection !== this.connection) throw this.lastCancellation
       this.errorIfBleDisconnect()
-      if (i === count) {
-        // last
-        const tailSize = userDataLength - offset
-        const tailBuf = Buffer.alloc(headerSize + tailSize)
-
-        dataBin.copy(tailBuf, headerSize, offset, offset + tailSize)
-        offset += tailSize
-        this.sendDataWithSession(
-          {
-            traceId,
-            spanId: spanId,
-            seqId: genSeqId(),
-            payload: tailBuf,
-            type,
-            opCode: MessagePayloadOpCode.Finished,
-            totalLength: userDataLength,
-            contentType,
-            dataType,
-          },
-          {
-            messageType,
-          },
-        )
-
-        break
-      }
-
-      dataBin.copy(_buf, headerSize, offset, offset + hmDataSize)
-      offset += hmDataSize
-
+      const offset = seqId * HM_MESSAGE_PROTO_PAYLOAD
       this.sendDataWithSession(
         {
           traceId,
-          spanId: spanId,
-          seqId: genSeqId(),
-          payload: _buf,
+          spanId,
+          seqId,
+          totalLength,
           type,
-          opCode: MessagePayloadOpCode.Continued,
-          totalLength: userDataLength,
           contentType,
           dataType,
+          payload: dataBin.subarray(offset, offset + HM_MESSAGE_PROTO_PAYLOAD),
+          opCode:
+            seqId + 1 === count
+              ? MessagePayloadOpCode.Finished
+              : MessagePayloadOpCode.Continued,
         },
-        {
-          messageType,
-        },
+        { messageType },
       )
-    }
-
-    if (offset === userDataLength) {
-      DEBUG &&
-        logger.debug(
-          'HmProtocol send ok msgSize=> %d dataSize=> %d',
-          offset,
-          userDataLength,
-        )
-    } else {
-      DEBUG &&
-        logger.error(
-          'HmProtocol send error msgSize=> %d dataSize=> %d',
-          offset,
-          userDataLength,
-        )
     }
   }
 
   sendJson({
-    requestId = 0,
+    requestId,
     json,
     type = MessagePayloadType.Request,
     contentType,
     dataType,
   }) {
     const packageBin = json2buf(json)
-    const traceId = requestId ? requestId : genTraceId()
+    const traceId = requestId ?? genTraceId()
 
     this.sendHmProtocol({
       requestId: traceId,
@@ -712,13 +684,18 @@ export class MessageBuilder extends EventBus {
   }
 
   sendBuf({
-    requestId = 0,
+    requestId,
     buf,
     type = MessagePayloadType.Request,
     contentType,
     dataType,
   }) {
-    const traceId = requestId ? requestId : genTraceId()
+    if (!Buffer.isBuffer(buf)) {
+      buf = ArrayBuffer.isView(buf)
+        ? Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength)
+        : Buffer.from(buf)
+    }
+    const traceId = requestId ?? genTraceId()
 
     return this.sendHmProtocol({
       requestId: traceId,
@@ -730,14 +707,14 @@ export class MessageBuilder extends EventBus {
   }
 
   sendText({
-    requestId = 0,
+    requestId,
     text,
     type = MessagePayloadType.Request,
     contentType,
     dataType,
   }) {
     const packageBin = str2buf(text)
-    const traceId = requestId ? requestId : genTraceId()
+    const traceId = requestId ?? genTraceId()
 
     return this.sendHmProtocol({
       requestId: traceId,
@@ -968,17 +945,42 @@ export class MessageBuilder extends EventBus {
   }
 
   onFragmentData(bin) {
+    if (bin.byteLength < MESSAGE_HEADER) {
+      this.emit('error', new Error('Incomplete message header'))
+      return
+    }
     const data = this.readBin(bin)
+    if (
+      data.flag === MessageFlag.App &&
+      [MessageType.Shake, MessageType.Data, MessageType.Close].includes(
+        data.type,
+      ) &&
+      (data.appId !== this.appId ||
+        data.port1 !== this.appDevicePort ||
+        (data.type !== MessageType.Shake && data.port2 !== this.appSidePort))
+    )
+      return
     this.emit('raw', bin)
 
     DEBUG && logger.debug('receive data=>', JSON.stringify(data))
     if (data.flag === MessageFlag.App && data.type === MessageType.Shake) {
+      if (this.shakeStatus !== ShakeStatus.pending) return
+      if (!data.port2) return
+      if (this.appSidePort && this.appSidePort !== data.port2) {
+        this.connection++
+        this.sessionMgr.clear()
+        for (const { task } of this.handlers.values())
+          task.reject(
+            new MessageError(MessageErrorCode.APP_CLOSE, 'peer restarted'),
+          )
+        this.handlers.clear()
+      }
       this.appSidePort = data.port2
       logger.info('shake success appSidePort=>', data.port2)
-      this.emit('shake:response', data)
       this.clearShakeTimer()
-      this.shakeTask.resolve()
+      this.shakeTask?.resolve()
       this.shakeStatus = ShakeStatus.success
+      this.emit('shake:response', data)
     } else if (
       data.flag === MessageFlag.App &&
       data.type === MessageType.Data
@@ -1000,7 +1002,7 @@ export class MessageBuilder extends EventBus {
       data.flag === MessageFlag.App &&
       data.type === MessageType.Close
     ) {
-      this.appSidePort = 0
+      this.resetConnection()
       DEBUG && logger.debug('receive close =>', this.appSidePort)
     } else {
       DEBUG &&
@@ -1009,7 +1011,7 @@ export class MessageBuilder extends EventBus {
   }
 
   errorIfBleDisconnect() {
-    if (!isZeppOS()) {
+    if (!this.isDevice) {
       return
     }
 
@@ -1022,7 +1024,7 @@ export class MessageBuilder extends EventBus {
   }
 
   errorIfSideServiceDisconnect() {
-    if (!isZeppOS()) {
+    if (!this.isDevice) {
       return
     }
 
@@ -1038,62 +1040,95 @@ export class MessageBuilder extends EventBus {
     return this.handlers.size
   }
 
+  resetConnection(error) {
+    this.connection++
+    this.cancelRequests(error)
+    this.sessionMgr.clear()
+    this.appSidePort = 0
+    this.waitingShakePromise = null
+    this.shakeTask = null
+    this.shakeStatus = ShakeStatus.start
+  }
+
+  cancelRequests(
+    error = new MessageError(MessageErrorCode.APP_CLOSE, 'connection closed'),
+  ) {
+    this.lastCancellation = error
+    if (this.shakeStatus === ShakeStatus.pending) {
+      this.clearShakeTimer()
+      this.shakeStatus = ShakeStatus.failure
+      this.shakeTask.reject(error)
+    }
+    for (const { task } of this.handlers.values()) {
+      task.reject(error)
+    }
+    this.handlers.clear()
+  }
+
   onResponse(fullPayload) {
-    const handler = this.handlers.get(fullPayload.traceId).handler
-    handler && handler(fullPayload)
+    const pending = this.handlers.get(fullPayload.traceId)
+    if (!pending) return
+    try {
+      pending.handler(fullPayload)
+    } catch (error) {
+      pending.task.reject(error)
+    }
   }
 
   onMessage(messagePayload) {
-    const payload = this.readPayload(messagePayload)
-    let session = this.sessionMgr.getById(payload.traceId, payload.payloadType)
-
-    if (!session) {
-      session = this.sessionMgr.newSession(
-        payload.traceId,
-        payload.payloadType,
-        payload.totalLength,
-        this,
+    let message
+    try {
+      const frame = this.readPayload(messagePayload)
+      if (
+        frame.payloadType === MessagePayloadType.Response &&
+        !this.handlers.has(frame.traceId)
       )
-
-      // TODO: 需要考虑缓冲，监听回调要放到启动之前，或者没有增加监听就缓存请求
-      session.on('data', (fullPayload) => {
-        if (fullPayload.opCode === MessagePayloadOpCode.Finished) {
-          if (fullPayload.payloadType === MessagePayloadType.Request) {
-            this.emit('request', {
-              request: fullPayload,
-              response: ({ data, dataType }) => {
-                if (typeof dataType !== 'undefined') {
-                  dataType = getDataType(dataType)
-                } else {
-                  dataType = fullPayload.dataType
-                }
-
-                this.response({
-                  requestId: fullPayload.traceId,
-                  contentType: fullPayload.contentType,
-                  dataType,
-                  data,
-                })
-              },
-            })
-          } else if (fullPayload.payloadType === MessagePayloadType.Response) {
-            this.emit('response', fullPayload)
-          } else if (fullPayload.payloadType === MessagePayloadType.Notify) {
-            this.emit('call', fullPayload)
-          }
-
-          this.emit('data', fullPayload)
-          this.sessionMgr.destroy(session)
-        }
-      })
-
-      session.on('error', (error) => {
-        this.sessionMgr.destroy(session)
-        this.emit('error', error)
-      })
+        return
+      message = this.sessionMgr.accept(frame)
+    } catch (error) {
+      logger.error('Dropped invalid message: %s', error.message)
+      this.emit('error', error)
+      return
     }
+    if (!message) return
+    if (message.payloadType === MessagePayloadType.Request) {
+      const { traceId, contentType, dataType: defaultType } = message
+      const connection = this.connection
+      let replied = false
+      this.emit('request', {
+        request: message,
+        response: ({ data, dataType }) => {
+          if (replied || connection !== this.connection) return
+          replied = true
+          this.response({
+            requestId: traceId,
+            contentType,
+            dataType:
+              dataType === undefined ? defaultType : getDataType(dataType),
+            data,
+          })
+        },
+      })
+    } else if (message.payloadType === MessagePayloadType.Response) {
+      this.emit('response', message)
+    } else if (message.payloadType === MessagePayloadType.Notify) {
+      this.emit('call', message)
+    }
+    this.emit('data', message)
+  }
 
-    session.addChunk(payload)
+  afterHandshake(send) {
+    if (!this.waitingShakePromise) {
+      return Promise.reject(
+        new MessageError(MessageErrorCode.APP_CLOSE, 'connection is not ready'),
+      )
+    }
+    const lastCancellation = this.lastCancellation
+    return this.waitingShakePromise.then(() => {
+      if (this.lastCancellation !== lastCancellation)
+        throw this.lastCancellation
+      return send()
+    })
   }
 
   /**
@@ -1102,15 +1137,9 @@ export class MessageBuilder extends EventBus {
    * @param {*} opts
    * @returns
    */
-  request(data, opts) {
-    try {
-      this.errorIfBleDisconnect()
-    } catch (error) {
-      logger.error('error ble disconnect %j', error)
-      return Promise.reject(error)
-    }
-
+  request(data, opts, signal) {
     const requestTask = () => {
+      if (signal?.reason) throw signal.reason
       this.errorIfBleDisconnect()
       this.errorIfSideServiceDisconnect()
 
@@ -1120,22 +1149,17 @@ export class MessageBuilder extends EventBus {
         contentType = DataType.text
       } else if (isPlainObject(data)) {
         contentType = DataType.json
-      } else if (
-        data instanceof ArrayBuffer ||
-        ArrayBuffer.isView(data) ||
-        Buffer.isBuffer(data)
-      ) {
-        contentType = DataType.bin
       }
 
       const defaultOpts = {
-        timeout: 60000,
+        timeout: REQUEST_TIMEOUT,
         contentType,
         dataType: contentType,
       }
       const requestId = genTraceId()
 
       const requestPromiseTask = Deferred()
+      if (signal) signal.reject = requestPromiseTask.reject
       opts = Object.assign(defaultOpts, opts)
 
       let timer = setTimeout(() => {
@@ -1188,53 +1212,52 @@ export class MessageBuilder extends EventBus {
         requestPromiseTask.resolve(result)
       }
 
-      this.handlers.set(requestId, { handler: transact, task: requestPromiseTask })
+      this.handlers.set(requestId, {
+        handler: transact,
+        task: requestPromiseTask,
+      })
 
       logger.info('request id=%d', requestId)
-      if (Buffer.isBuffer(data)) {
-        this.sendBuf({
-          requestId,
-          buf: data,
-          type: MessagePayloadType.Request,
-          contentType: MessagePayloadDataTypeOp.BIN,
-          dataType: getDataType(opts.dataType),
-        })
-      } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-        this.sendBuf({
-          requestId,
-          buf: Buffer.from(data),
-          type: MessagePayloadType.Request,
-          contentType: MessagePayloadDataTypeOp.BIN,
-          dataType: getDataType(opts.dataType),
-        })
-      } else if (
-        getDataType(opts.contentType) === MessagePayloadDataTypeOp.JSON
-      ) {
-        this.sendJson({
-          requestId,
-          json: data,
-          type: MessagePayloadType.Request,
-          contentType: MessagePayloadDataTypeOp.JSON,
-          dataType: getDataType(opts.dataType),
-        })
-      } else if (
-        getDataType(opts.contentType) === MessagePayloadDataTypeOp.TEXT
-      ) {
-        this.sendText({
-          requestId,
-          text: data,
-          type: MessagePayloadType.Request,
-          contentType: MessagePayloadDataTypeOp.TEXT,
-          dataType: getDataType(opts.dataType),
-        })
-      } else {
-        this.sendBuf({
-          requestId,
-          buf: Buffer.from(data),
-          type: MessagePayloadType.Request,
-          contentType: MessagePayloadDataTypeOp.BIN,
-          dataType: getDataType(opts.dataType),
-        })
+      try {
+        if (isBinary(data)) {
+          this.sendBuf({
+            requestId,
+            buf: data,
+            type: MessagePayloadType.Request,
+            contentType: MessagePayloadDataTypeOp.BIN,
+            dataType: getDataType(opts.dataType),
+          })
+        } else if (
+          getDataType(opts.contentType) === MessagePayloadDataTypeOp.JSON
+        ) {
+          this.sendJson({
+            requestId,
+            json: data,
+            type: MessagePayloadType.Request,
+            contentType: MessagePayloadDataTypeOp.JSON,
+            dataType: getDataType(opts.dataType),
+          })
+        } else if (
+          getDataType(opts.contentType) === MessagePayloadDataTypeOp.TEXT
+        ) {
+          this.sendText({
+            requestId,
+            text: data,
+            type: MessagePayloadType.Request,
+            contentType: MessagePayloadDataTypeOp.TEXT,
+            dataType: getDataType(opts.dataType),
+          })
+        } else {
+          this.sendBuf({
+            requestId,
+            buf: data,
+            type: MessagePayloadType.Request,
+            contentType: MessagePayloadDataTypeOp.BIN,
+            dataType: getDataType(opts.dataType),
+          })
+        }
+      } catch (error) {
+        requestPromiseTask.reject(error)
       }
 
       return requestPromiseTask.promise
@@ -1243,17 +1266,14 @@ export class MessageBuilder extends EventBus {
           throw e
         })
         .finally(() => {
+          if (signal) delete signal.reject
           cancelTimer()
-          if (this.handlers.get(requestId)) {
-            DEBUG && logger.debug('release request id=>%d', requestId)
-            this.handlers.delete(requestId)
-          } else {
-            logger.warn('release request id=>%d error', requestId)
-          }
+          this.handlers.delete(requestId)
+          this.sessionMgr.dropResponse(requestId)
         })
     }
 
-    return this.waitingShakePromise.then(requestTask)
+    return this.afterHandshake(requestTask)
   }
 
   /**
@@ -1286,12 +1306,13 @@ export class MessageBuilder extends EventBus {
         dataType,
       })
     } else {
+      const empty = dataType === MessagePayloadDataTypeOp.EMPTY && data == null
       this.sendBuf({
         requestId,
-        buf: data,
+        buf: empty ? Buffer.alloc(0) : data,
         type: MessagePayloadType.Response,
         contentType,
-        dataType: MessagePayloadDataTypeOp.BIN,
+        dataType: empty ? dataType : MessagePayloadDataTypeOp.BIN,
       })
     }
   }
@@ -1301,37 +1322,21 @@ export class MessageBuilder extends EventBus {
    * @param {json | buffer} data
    * @returns
    */
-  call(data) {
+  call(data, signal) {
+    if (signal?.reason) return Promise.reject(signal.reason)
     let contentType = MessagePayloadDataTypeOp.JSON
 
     if (typeof data === 'string') {
       contentType = MessagePayloadDataTypeOp.TEXT
     } else if (isPlainObject(data)) {
       contentType = MessagePayloadDataTypeOp.JSON
-    } else if (
-      data instanceof ArrayBuffer ||
-      ArrayBuffer.isView(data) ||
-      Buffer.isBuffer(data)
-    ) {
+    } else if (isBinary(data)) {
       contentType = MessagePayloadDataTypeOp.BIN
     }
 
-    return this.waitingShakePromise.then(() => {
-      if (Buffer.isBuffer(data)) {
-        return this.sendBuf({
-          buf: data,
-          type: MessagePayloadType.Notify,
-          contentType: MessagePayloadDataTypeOp.BIN,
-          dataType: MessagePayloadDataTypeOp.EMPTY,
-        })
-      } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-        return this.sendBuf({
-          buf: Buffer.from(data),
-          type: MessagePayloadType.Notify,
-          contentType: MessagePayloadDataTypeOp.BIN,
-          dataType: MessagePayloadDataTypeOp.EMPTY,
-        })
-      } else if (contentType === MessagePayloadDataTypeOp.JSON) {
+    return this.afterHandshake(() => {
+      if (signal?.reason) throw signal.reason
+      if (contentType === MessagePayloadDataTypeOp.JSON) {
         return this.sendJson({
           json: data,
           type: MessagePayloadType.Notify,
@@ -1347,7 +1352,7 @@ export class MessageBuilder extends EventBus {
         })
       } else {
         return this.sendBuf({
-          buf: Buffer.from(data),
+          buf: data,
           type: MessagePayloadType.Notify,
           contentType: MessagePayloadDataTypeOp.BIN,
           dataType: MessagePayloadDataTypeOp.EMPTY,

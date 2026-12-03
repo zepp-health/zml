@@ -1,17 +1,34 @@
-import { CallbackSet } from './callback-set'
-import { isSideService } from '../../shared/platform'
+import { isSideService } from '../../shared/platform.js'
 
 export function getFileTransfer(fileTransfer) {
-  /**
-   *     start(newfile)------------finished(file)
-   *     device supported newfile and file
-   *     side supported file
-   */
+  const receivers = new Set()
+  let owners = 0
+  let inboxEvent
+  let draining = false
 
-  let onFileCalls = new CallbackSet()
+  function receiveFile() {
+    if (draining) return
+    draining = true
+    try {
+      while (receivers.size) {
+        const file = fileTransfer.inbox.getNextFile()
+        if (file == null) break
+        for (const cb of Array.from(receivers)) {
+          if (!receivers.has(cb)) continue
+          try {
+            cb(file)
+          } catch (error) {
+            console.error('File receiver failed', error)
+          }
+        }
+      }
+    } finally {
+      draining = false
+    }
+  }
   return {
     canUseFileTransfer() {
-      if (typeof fileTransfer === 'undefined') {
+      if (fileTransfer == null) {
         console.log('WARNING: FileTransfer require API_LEVEL 3.0')
         return false
       }
@@ -22,18 +39,22 @@ export function getFileTransfer(fileTransfer) {
         return
       }
 
-      if (isSideService()) {
-        // side service
-        fileTransfer.inbox.on('file', function () {
-          const file = fileTransfer.inbox.getNextFile()
-          onFileCalls.runAll(file)
-        })
-      } else {
-        // device app
-        fileTransfer.inbox.on('newfile', function () {
-          const file = fileTransfer.inbox.getNextFile()
-          onFileCalls.runAll(file)
-        })
+      if (!inboxEvent) {
+        const event = isSideService() ? 'file' : 'newfile'
+        fileTransfer.inbox.on(event, receiveFile)
+        inboxEvent = event
+      }
+    },
+    acquire(cb) {
+      this.init()
+      this.onFile(cb)
+      owners++
+      let active = true
+      return () => {
+        if (!active) return
+        active = false
+        if (cb) this.offFile(cb)
+        if (--owners === 0) this.offFile()
       }
     },
     onFile(cb) {
@@ -45,33 +66,33 @@ export function getFileTransfer(fileTransfer) {
         return this
       }
 
-      onFileCalls.add(cb)
+      if (!receivers.size) {
+        // Cold-start files are already queued. Let the host finish onInit first.
+        Promise.resolve()
+          .then(receiveFile)
+          .catch((error) => console.error('Inbox read failed', error))
+      }
+      receivers.add(cb)
       return this
     },
     onSideServiceFileFinished(cb) {
-      if (!cb) {
-        return this
-      }
-
-      if (!this.canUseFileTransfer()) {
-        return this
-      }
-
-      onFileCalls.add(cb)
-      return this
+      return this.onFile(cb)
     },
     emitFile() {
-      fileTransfer.inbox.emit('file')
+      receiveFile()
       return this
     },
-    offFile() {
+    offFile(cb) {
       if (!this.canUseFileTransfer()) {
         return this
       }
 
-      fileTransfer.inbox.off('newfile')
-      fileTransfer.inbox.off('file')
-      onFileCalls.remove()
+      if (cb) receivers.delete(cb)
+      else receivers.clear()
+      if (!cb && inboxEvent) {
+        fileTransfer.inbox.off(inboxEvent, receiveFile)
+        inboxEvent = undefined
+      }
       return this
     },
     getFile() {
@@ -82,7 +103,7 @@ export function getFileTransfer(fileTransfer) {
       return fileTransfer.inbox.getNextFile()
     },
     sendFile(path, opts) {
-      if (!this.canUseFileTransfer()) {
+      if (!fileTransfer?.outbox?.enqueueFile) {
         throw new Error('fileTransfer is not available')
       }
 

@@ -44,3 +44,5 @@ export function loggerPlugin() {
 }
 
 export const API_LEVEL = __API_LEVEL__
+
+loggerPlugin.pluginId = 'zml.logger'

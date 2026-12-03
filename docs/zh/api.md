@@ -71,170 +71,81 @@ AppSideService(BaseSideService())
 
 ### request APIs
 
-跟手机通信相关api
+设备端 App、页面和手机伴生服务都可以用以下接口收发消息。
 
-1. 使用 request, call 发送数据
-2. 使用 onRequest, onCall 接受数据
+| 接口 | 用法 |
+| --- | --- |
+| `this.request(data, opts?)` | 发送请求，返回 Promise，成功时得到对端的回复。支持普通对象、字符串、`ArrayBuffer` 和 `Uint8Array` 等缓冲区视图。 |
+| `this.call(data)` | 发送相同类型的单向通知，返回 `Promise<void>`。成功表示本地发送完成。需要知道对端处理结果时用 `request`。 |
+| `onRequest(data, reply)` | 收到请求后用 `reply(null, result)` 回复，或用 `reply(error)` 返回错误。可用第三个参数指定回复编码，例如 `reply(null, 'ready', { dataType: 'text' })`。 |
+| `onCall(data)` | 接收单向通知，参数是发送方传入的消息内容。 |
 
-#### app.js 中使用
+`request` 的第二个参数支持 `timeout`（毫秒，默认 60000，从握手完成、开始发送请求时计时）、`contentType`（请求编码）和 `dataType`（期望的回复编码）。通常由 ZML 根据数据推断编码。回复可指定 `json`、`text`、`bin` 或 `empty`。普通对象默认使用 ZML 的 RPC 封装；显式设置 `contentType: 'json'` 可以发送原始 JSON 对象。
 
-```javascript
+原有的 `this.request(data)` 和 `this.call(data)` 写法仍然有效。`call` 原先在运行时也返回 Promise，现在类型声明为 `Promise<void>`。请用 `await` 配合 `try/catch`，或用 `.catch()` 处理发送失败。页面退出或伴生服务销毁后，等待握手的消息会跳过发送，尚未完成的请求会被拒绝，保留的回复函数会失效。对端已经收到的消息仍可能执行。取消由 ZML 按实例管理，调用方无需传入 `signal`。
+
+```js
+// app.js
 import { BaseApp } from '@zeppos/zml/base-app'
 
-App(
-  BaseApp({
-    globalData: {},
-    onCreate() {},
-    onDestroy() {},
-  }),
-)
+App(BaseApp())
 ```
 
-#### page 模块中使用
-
-```javascript
+```js
+// page.js
 import { BasePage } from '@zeppos/zml/base-page'
-Page(
-  BasePage({
-    build() {},
 
-    onInit() {
-      this.getDataFromMobile()
-    },
-
-    getDataFromMobile() {
-      return this.request({
-        method: 'your.method1',
-        params: {
-          param1: 'param1',
-          param2: 'param2',
-        },
-      })
-        .then((result) => {
-          // receive your data
-          console.log('result=>', result)
-        })
-        .catch((error) => {
-          // receive your error
-          console.error('error=>', error)
-        })
-    },
-
-    notifyMobile() {
-      this.call({
-        method: 'your.method3',
-        params: {
-          param1: 'param1',
-          param2: 'param2',
-        },
-      })
-    },
-
-    onRequest(req, res) {
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
-      if (req.method === 'your.method2') {
-        // do something
-        console.log('req=>', JSON.string(req))
-        res(null, {
-          test: 1,
-        })
-      } else {
-        res('error happened')
-      }
-    },
-
-    onCall(data) {
-     // no reply
-     if (req.method === 'your.method4') {
-       // do something
-       console.log('req=>', JSON.string(data))
-     }
-    },
-
-    onDestroy() {
-      console.log('page onDestroy invoked')
-    },
-  }),
-)
+Page(BasePage({
+  async onInit() {
+    try {
+      const status = await this.request({ method: 'status' }, { timeout: 5000 })
+      this.log(status)
+      await this.call({ method: 'statusSeen', params: { status } })
+    } catch (error) {
+      this.error(error)
+    }
+  },
+}))
 ```
 
-#### sideService 模块中使用
-
-```javascript
+```js
+// side-service.js
 import { BaseSideService } from '@zeppos/zml/base-side'
 
-AppSideService(
-  BaseSideService({
-    onInit() {
-
-    },
-    onRun() {
-
-    },
-    getDataFromDevice() {
-      return this.request({
-        method: 'your.method2',
-        params: {
-          param1: 'param1',
-          param2: 'param2'
-        }
-      })
-        .then((result) => {
-          // receive your data
-          console.log('result=>', result)
-        })
-        .catch((error) => {
-          // receive your error
-          console.error('error=>', error)
-        })
-    },
-
-    notifyDevice() {
-      this.call({
-        method: 'your.method4',
-        params: {
-          param1: 'param1',
-          param2: 'param2'
-        }
-      })
-    },
-
-    onRequest(req, res) {
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
-      if (req.method === 'your.method1') {
-        // do something
-        res(null, {
-          test: 1
-        })
-      } else {
-        res('error happened')
-      }
-    },
-
-    onCall(data) {
-      onCall(data) {
-      // no reply
-      if (req.method === 'your.method3') {
-        // do something
-      }
-    },
-
-    },
-    onDestroy() {
-
-    }
-  }),
-)
+AppSideService(BaseSideService({
+  onRequest(req, reply) {
+    if (req.method === 'status') reply(null, 'ready')
+  },
+  onCall(data) {
+    if (data.method === 'statusSeen') this.log(data.params.status)
+  },
+}))
 ```
 
-查看 [examples/helloworld2](https://github.com/zepp-health/zml/tree/main/examples/helloworld2)
+### 文件、设置与资源释放
 
+- `sendFile(path, params?)` 返回原生传输任务。用 `onReceivedFile(file)` 接收传入文件。若自己给任务注册了监听，在销毁时用同一回调引用调用任务的 `off`。
+- 手机伴生服务用 `onInputFile({ filePath, fileName, params })` 接收用户选中的文件，后两个字段可省略。用 `onSettingsChange({ key, newValue, oldValue })` 接收设置变化，`key` 可能为 `null`。这两个生命周期回调随服务自动释放。手动调用 `this.settings.onChange(cb)` 注册的监听，用 `this.settings.offChange(cb)` 单独解除。
+- 已安装设备端 Disposable 插件时，App 使用 `getAppDisposer()`，页面使用 `getModuleDisposer()`。例如在页面初始化时用 `getModuleDisposer().registerForDispose(Disposable.create(() => clearInterval(timer)))` 登记已有定时器。这两个页面辅助接口可从 `@zeppos/zml/3.0/module/disposable/plugin/page` 导入。`unregisterForDispose(resource)` 只解除登记，提前释放时还需调用 `Disposable.safeDispose(resource)`。
+
+### 后台服务
+
+App、页面和后台服务分别注册 `@zeppos/zml/3.0/module/app-service/plugin/` 下的 `app`、`page` 和 `app-service` 插件。在页面从 `page` 入口导入 `BgService`，用清单中的路径取得句柄，例如 `const handle = BgService.instance('app-service/main.bg-service')`。
+
+| 调用 | 行为 |
+| --- | --- |
+| `handle.start(params, cb)`、`handle.postEvent(params, cb)` | 按文件顺序启动或投递事件。`postEvent` 需要参数对象。在回调中检查 `info.error` 以处理拒绝授权、取消或启动失败。 |
+| `handle.isRunning`、`handle.stop(params, cb)` | 查询或停止服务时不会弹出授权框。没有权限时状态为 `false`，停止操作通过回调返回错误。 |
+| `handle.onMessage = cb`、`handle.postMessage(data)` | 页面订阅该服务的消息，或向已就绪的服务发消息。服务从自己的 `app-service` 入口导入 `BgService`，通过 `BgService.onMessage = cb` 接收，通过 `BgService.postMessage(data)` 回复订阅页面。 |
+
+### 入口与辅助方法
+
+- 完整入口 `@zeppos/zml/base-app`、`base-page`、`base-side` 已安装消息插件。自行组合时，从 `@zeppos/zml/base/base-app`、`base/base-page` 或 `base/base-side` 取对应构造器，再用 `.use(factory, ...args)` 注册插件。独立消息插件路径为 `@zeppos/zml/<level>/module/messaging/plugin/<host>`，`level` 可选 `1.0`、`2.0`、`3.0`，`host` 为 `app`、`page` 或 `side`。对应导出名依次是 `appPlugin`、`pagePlugin`、`messagingPlugin`。
+- 完整入口的实例可调用 `this.log`、`this.debug`、`this.error`。伴生端还可调用 `this.convert(opts)`，返回平台图片转换的 Promise。
+- 从 `@zeppos/zml/metrics` 导入 `dp` 和 `sp`。`Number(dp(12))` 使用设备缩放因子，`Number(sp(12))` 使用平台字号换算。相应平台能力缺失时数值为 12。字符串形式分别是 `swdpi(12)` 和 `12sp`。
+- 从 `@zeppos/zml/3.0/module/qs/index` 导入 `stringify(obj)` 和 `parse(query)`，用于服务启动参数。前者对键和值做 URL 编码，后者使用设备的查询串解析器。
+
+插件安装顺序、App Service 权限和文件回调归属见[插件系统架构](./plugin.md)。
 
 ### 更复杂的例子
 
