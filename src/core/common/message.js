@@ -1,6 +1,5 @@
 import { Logger } from '../../shared/logger.js'
-import { isZeppOS } from '../../shared/platform.js'
-import { MessagePayloadDataTypeOp } from '../../shared/message.js'
+import { getDataType, MessagePayloadDataTypeOp } from '../../shared/message.js'
 import { buf2str, buf2json, buf2bin } from '../../shared/data.js'
 import { isPlainObject } from '../../shared/utils.js'
 import { CallbackSet } from './callback-set.js'
@@ -14,12 +13,17 @@ const DEBUG = __DEBUG__
 
 const HM_RPC = 'hmrpcv1'
 
-const onCalls = new CallbackSet()
-const onRequests = new CallbackSet()
-const onBleChanges = new CallbackSet()
-
 export function wrapperMessage(messageBuilder) {
-  return {
+  const onCalls = new CallbackSet()
+  const onRequests = new CallbackSet()
+  const onBleChanges = new CallbackSet()
+  const initialized = new Set()
+  function listenOnce(type, handler) {
+    if (initialized.has(type)) return
+    messageBuilder.on(type, handler)
+    initialized.add(type)
+  }
+  const messaging = {
     shakeTimeout,
     requestTimeout,
     transport: messageBuilder,
@@ -38,8 +42,9 @@ export function wrapperMessage(messageBuilder) {
         )
       return this
     },
-    call(data) {
-      isZeppOS() && messageBuilder.fork(this.shakeTimeout)
+    call(data, signal) {
+      if (messageBuilder.isDevice && !signal?.reason)
+        messageBuilder.fork(this.shakeTimeout)
       data = isPlainObject(data)
         ? data.contentType
           ? data
@@ -48,7 +53,7 @@ export function wrapperMessage(messageBuilder) {
               ...data,
             }
         : data
-      return messageBuilder.call(data)
+      return messageBuilder.call(data, signal)
     },
     onRequest(cb) {
       if (!cb) return this
@@ -56,7 +61,7 @@ export function wrapperMessage(messageBuilder) {
       return this
     },
     initOnCall() {
-      messageBuilder.on('call', ({ contentType, payload }) => {
+      listenOnce('call', ({ contentType, payload }) => {
         switch (contentType) {
           case MessagePayloadDataTypeOp.JSON:
             payload = buf2json(payload)
@@ -75,7 +80,7 @@ export function wrapperMessage(messageBuilder) {
       })
     },
     initOnRequest() {
-      messageBuilder.on('request', (ctx) => {
+      listenOnce('request', (ctx) => {
         let payload = ctx.request.payload
 
         switch (ctx.request.contentType) {
@@ -93,44 +98,42 @@ export function wrapperMessage(messageBuilder) {
 
         DEBUG && logger.debug('request data=>%s', payload)
         onRequests.runAll(payload, (error, data, opts = {}) => {
-          if (
-            ctx.request.contentType === MessagePayloadDataTypeOp.JSON &&
-            payload?.jsonrpc === HM_RPC
-          ) {
-            if (error) {
-              return ctx.response({
-                data: {
-                  jsonrpc: HM_RPC,
-                  error,
-                },
-              })
-            }
-
+          if (error) {
             return ctx.response({
+              dataType: 'json',
               data: {
                 jsonrpc: HM_RPC,
-                result: data,
+                error:
+                  error instanceof Error
+                    ? { ...error, message: error.message }
+                    : error,
               },
             })
           }
-
-          return ctx.response({
-            data,
-            ...opts,
-          })
+          const responseType =
+            opts.dataType === undefined
+              ? ctx.request.dataType
+              : getDataType(opts.dataType)
+          if (
+            payload?.jsonrpc === HM_RPC &&
+            responseType === MessagePayloadDataTypeOp.JSON
+          ) {
+            data = { jsonrpc: HM_RPC, result: data }
+          }
+          return ctx.response({ ...opts, data })
         })
       })
     },
     cancelAllRequest() {
-      messageBuilder.off('response')
+      messageBuilder.cancelRequests()
       return this
     },
     offOnRequest(cb) {
       onRequests.remove(cb)
       return this
     },
-    request(data, opts = {}) {
-      isZeppOS() && messageBuilder.fork(this.shakeTimeout)
+    request(data, opts = {}, signal) {
+      messageBuilder.isDevice && messageBuilder.fork(this.shakeTimeout)
       DEBUG &&
         logger.debug(
           'current request count=>%d',
@@ -147,10 +150,14 @@ export function wrapperMessage(messageBuilder) {
         : data
 
       return messageBuilder
-        .request(data, {
-          timeout: this.requestTimeout,
-          ...opts,
-        })
+        .request(
+          data,
+          {
+            timeout: this.requestTimeout,
+            ...opts,
+          },
+          signal,
+        )
         .then((payload) => {
           if (!isPlainObject(payload) || payload.jsonrpc !== HM_RPC) {
             return payload
@@ -170,14 +177,10 @@ export function wrapperMessage(messageBuilder) {
       messageBuilder.connect(() => {
         DEBUG &&
           logger.debug('DeviceApp messageBuilder connect with SideService')
-
-        this.initOnCall()
-        this.initOnRequest()
-        this.initOnBleChanged()
       })
     },
     initOnBleChanged() {
-      messageBuilder.on('bleStatusChanged', (status) => {
+      listenOnce('bleStatusChanged', (status) => {
         onBleChanges.runAll(status)
       })
       return this
@@ -192,7 +195,6 @@ export function wrapperMessage(messageBuilder) {
       return this
     },
     disConnect() {
-      this.cancelAllRequest()
       this.offOnRequest()
       this.offOnCall()
       this.offOnBleChanged()
@@ -208,13 +210,10 @@ export function wrapperMessage(messageBuilder) {
           logger.debug(
             'SideService messageBuilder start to listen to DeviceApp',
           )
-        this.initOnCall()
-        this.initOnRequest()
       })
       return this
     },
     stop() {
-      this.cancelAllRequest()
       this.offOnRequest()
       this.offOnCall()
       messageBuilder.disConnect(() => {
@@ -224,4 +223,8 @@ export function wrapperMessage(messageBuilder) {
       return this
     },
   }
+  messaging.initOnCall()
+  messaging.initOnRequest()
+  if (messageBuilder.isDevice) messaging.initOnBleChanged()
+  return messaging
 }

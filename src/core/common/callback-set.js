@@ -1,4 +1,3 @@
-
 export class CallbackSet {
   constructor() {
     this.set = new Set()
@@ -9,9 +8,9 @@ export class CallbackSet {
   }
 
   runAll(...args) {
-    this.set.forEach((cb) => {
-      cb && cb(...args)
-    })
+    for (const cb of Array.from(this.set)) {
+      if (this.set.has(cb)) cb(...args)
+    }
   }
 
   remove(cb) {
