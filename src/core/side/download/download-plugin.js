@@ -10,3 +10,5 @@ export function downloadPlugin(opt) {
 }
 
 export const API_LEVEL = __API_LEVEL__
+
+downloadPlugin.pluginId = 'zml.download'

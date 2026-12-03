@@ -1,30 +1,24 @@
-import { fileSystem } from './file-system'
+import { subscribeLaunchEvent } from '../launch-event.js'
+import { fileSystem } from './file-system.js'
 
 export function fileSystemPlugin() {
   return {
     onInit() {
-      // app-setting select file event
-      this._onInputFile = this.onInputFile?.bind(this)
-
-      if (typeof sideService !== 'undefined') {
-        if (sideService.launchReasons.inputFile) {
-          this._onInputFile(sideService.launchArgs)
-        }
-      }
-
-      if (typeof fs !== 'undefined') {
-				fileSystem.onInputFile(this._onInputFile)
-      }
+      if (!this.onInputFile) return
+      this._releaseInputFile = subscribeLaunchEvent(
+        'inputFile',
+        this.onInputFile.bind(this),
+        fileSystem.onInputFile,
+        fileSystem.offInputFile,
+      )
     },
     onDestroy() {
-      if (typeof fs !== 'undefined') {
-        if (this._onInputFile) {
-					fileSystem.offInputFile(this._onInputFile)
-          this._onInputFile = null
-        }
-      }
+      this._releaseInputFile?.()
+      this._releaseInputFile = null
     },
   }
 }
 
 export const API_LEVEL = __API_LEVEL__
+
+fileSystemPlugin.pluginId = 'zml.file-system'

@@ -18,10 +18,11 @@ export class EventBus {
       const cbs = this.listeners.get(type)
 
       if (!cbs) return
-      const index = cbs.findIndex((i) => i === cb)
+      const index = cbs.findIndex((i) => i === cb || i.listener === cb)
 
       if (index >= 0) {
         cbs.splice(index, 1)
+        if (!cbs.length) this.listeners.delete(type)
       }
     } else {
       this.listeners.delete(type)
@@ -29,7 +30,7 @@ export class EventBus {
   }
 
   emit(type, ...args) {
-    for (let cb of this.listeners.get(type) ?? []) {
+    for (const cb of this.listeners.get(type)?.slice() ?? []) {
       cb && cb(...args)
     }
   }
@@ -39,10 +40,14 @@ export class EventBus {
   }
 
   once(type, cb) {
+    let fired = false
     const onceCb = (...args) => {
+      if (fired) return
+      fired = true
       this.off(type, onceCb)
       cb(...args)
     }
+    onceCb.listener = cb
     this.on(type, onceCb)
   }
 

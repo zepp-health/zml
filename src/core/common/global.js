@@ -6,7 +6,7 @@ class GlobalThis {
   }
 
   getValue(key) {
-    return this.global[key]
+    return this.global?.[key]
   }
 
   setValue(key, value) {
@@ -14,7 +14,7 @@ class GlobalThis {
   }
 
   deleteKey(key) {
-    delete this.global[key]
+    if (this.global) delete this.global[key]
   }
 }
 export class AppGlobalThis extends GlobalThis {
@@ -25,7 +25,7 @@ export class AppGlobalThis extends GlobalThis {
 
 export class ModuleGlobalThis extends GlobalThis {
   constructor() {
-    super(__$$app$$__.__globals__.__scopedGlobals__[MGR][__$$module$$__.id])
+    super(__$$app$$__.__globals__.__scopedGlobals__[MGR]?.[__$$module$$__.id])
   }
 }
 

@@ -54,7 +54,11 @@ globalThis.Page = function Page(options) {
     onDestroy: noop,
     state: {},
   }
-  return initProxy(page, opt)
+  return initProxy(page, options)
 }
 
-globalThis.__API_LEVEL__ = "3.0"
+globalThis.__$$R$$__ = (name) => {
+  if (name === '@zos/utils') return { log: { getLogger: () => console } }
+  return {}
+}
+globalThis.__API_LEVEL__ = '3.0'

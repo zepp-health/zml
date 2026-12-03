@@ -20,20 +20,18 @@ export function appPlugin(opt) {
   const disposer = (opt[Disposable.dispose] = new DisposeClass(getAppId()))
   _g.setValue(Disposable.dispose, disposer)
 
-  opt.$m = {
-    Dispose: {
-      Disposable,
-      IDisposable,
-    },
-    G: {
-      App: _g,
-    },
-  }
+  const modules = (opt.$m = opt.$m || {})
+  const provider = (modules.Dispose = { Disposable, IDisposable })
+  const globals = (modules.G = modules.G || {})
+  globals.App = _g
 
   return {
     onDestroy() {
       Disposable.safeDispose(disposer)
-      _g.deleteKey(Disposable.dispose)
+      if (modules.Dispose === provider) delete modules.Dispose
+      if (globals.App === _g) delete globals.App
+      if (_g.getValue(Disposable.dispose) === disposer)
+        _g.deleteKey(Disposable.dispose)
     },
   }
 }
@@ -45,3 +43,5 @@ export function getAppDisposer() {
 export { Disposable }
 
 export const API_LEVEL = __API_LEVEL__
+
+appPlugin.pluginId = 'zml.disposable'
