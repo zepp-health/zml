@@ -1,15 +1,4 @@
-import { getAppGlobalModules } from '../utils.js'
+import { moduleService } from './module-scope.js'
 
-const [BgService] = getAppGlobalModules('BgService')
-
+export const { BgService, plugin: pagePlugin } = moduleService('page')
 export const API_LEVEL = __API_LEVEL__
-
-export function pagePlugin() {
-  return {
-    onDestroy() {
-      BgService.disposePage()
-    },
-  }
-}
-
-export { BgService }
