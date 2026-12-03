@@ -9,14 +9,30 @@
     "ZeppOS"
   ],
   "exports": {
-    "./base-app": "./dist/zml-app.js",
-    "./base-page": "./dist/zml-page.js",
-    "./base-side": "./dist/zml-side.js",
-    "./metrics": "./dist/metrics.js",
-    "./*": "./dist/*.js"
+    "./base-app": {
+      "types": "./zml.d.ts",
+      "default": "./dist/zml-app.js"
+    },
+    "./base-page": {
+      "types": "./zml.d.ts",
+      "default": "./dist/zml-page.js"
+    },
+    "./base-side": {
+      "types": "./zml.d.ts",
+      "default": "./dist/zml-side.js"
+    },
+    "./metrics": {
+      "types": "./zml.d.ts",
+      "default": "./dist/metrics.js"
+    },
+    "./*": {
+      "types": "./zml.d.ts",
+      "default": "./dist/*.js"
+    }
   },
   "files": [
     "dist",
+    "!dist/**/*.debug.js",
     "zml.d.ts",
     "examples",
     "README_CN.md",
@@ -27,7 +43,7 @@
     "build": "NODE_ENV=production rollup -c rollup.config.mjs",
     "build:debug": "rollup -c rollup.config.mjs",
     "format": "prettier src -write",
-    "test": "node --import ./env/zeppos-env.js  --test src",
+    "test": "node --import ./env/zeppos-env.js --test",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs"

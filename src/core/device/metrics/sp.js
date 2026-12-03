@@ -1,6 +1,6 @@
 import { ui } from '../../common/common.js'
 
-const _dpi_sp = ui.sp ?? ((s) => s)
+const _dpi_sp = ui?.sp ?? ((s) => s)
 
 function sp(num) {
   return {
