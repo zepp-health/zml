@@ -11,6 +11,10 @@ class Disposable {
   }
 
   registerForDispose(...disposables) {
+    if (this.disposed) {
+      IDisposableFun.safeDisposeAll(disposables)
+      return
+    }
     for (const disposable of disposables) {
       if (!this._disposables) {
         this._disposables = new Set([disposable])
@@ -20,8 +24,12 @@ class Disposable {
     }
   }
 
+  unregisterForDispose(resource) {
+    this._disposables?.delete(resource)
+  }
+
   checkIfDisposed() {
-    checkDisposed(this)
+    IDisposableFun.checkDisposed(this)
   }
 
   [IDisposableFun.dispose]() {
@@ -39,6 +47,7 @@ class Disposable {
 export function IDisposable(ctor) {
   class CustomDisposable extends ctor {}
   for (const key of Reflect.ownKeys(Disposable.prototype)) {
+    if (key === 'constructor') continue
     const desc = {
       ...Reflect.getOwnPropertyDescriptor(Disposable.prototype, key),
     }
