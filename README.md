@@ -125,6 +125,8 @@ The built-in kpay payment plugin supports Zepp OS mini programs only. Watch face
 
 [KiezelPay website](https://www.kiezelpay.com/) · [Official Amazfit SDK on npm (kpay-amazfit)](https://www.npmjs.com/package/kpay-amazfit)
 
+To download a file on the watch, use the opt-in [file pipeline](./docs/api.md#file-pipeline). The [image example](./examples/file-pipeline) downloads a PNG on the phone, converts it and displays it on the watch.
+
 ### More complex example
 
 See [examples/helloworld3](./examples/helloworld3)

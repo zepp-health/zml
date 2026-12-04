@@ -147,6 +147,39 @@ App、页面和后台服务分别注册 `@zeppos/zml/3.0/module/app-service/plug
 
 插件安装顺序、App Service 权限和文件回调归属见[插件系统架构](./plugin.md)。
 
+### 文件下载、转换与传输
+
+API_LEVEL 3.0 及以上的小程序可以从手表页面发起 HTTP(S) 下载，由手机伴生服务处理文件，再取得手表上的本地路径。App 使用标准的 `App(BaseApp())`，伴生服务和需要下载的页面分别注册插件。
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/file-pipeline/side'
+
+BaseSideService.use(sidePlugin)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/home.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/file-pipeline/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({
+  async loadImage() {
+    const path = await this.downloadFile('https://docs.zepp.com/img/logo.png', {
+      convertImage: true, timeout: 60000,
+    })
+    return path // 可直接传给手表 IMG 控件的 src。
+  },
+}))
+```
+
+在按钮回调中调用 `loadImage()` 并处理异常。`convertImage: true` 适用于 PNG，手机先下载原图，转换成手表支持的格式，再通过蓝牙发送。普通文件直接调用 `await this.downloadFile(url)`，按原始内容传输。匹配的收件箱文件进入 `transferred` 状态后，Promise 返回手表本地路径。同一个 URL 可以并发下载。整个流程默认超时 60,000 毫秒。
+
+HTTP 错误、转换或传输失败、超时和页面销毁都会拒绝 Promise。插件释放监听器，并尝试取消仍在执行的原生任务。已开始的图片转换会在结束后清理手机端临时文件。成功接收的手表文件由调用方管理，用完可调用 `@zos/fs` 的 `rmSync({ path })` 删除。[完整示例](https://github.com/zepp-health/zml/tree/main/examples/file-pipeline)演示了显示图片、替换旧图片及退出时的清理。
+
 ### kpay
 
 **kpay 仅支持 Zepp OS 小程序，不支持表盘。**

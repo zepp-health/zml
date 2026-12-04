@@ -123,6 +123,7 @@ declare module '@zeppos/zml/base-page' {
     TData extends DataOption,
     TCustom extends CustomOption,
   > = OptionalInterface<ILifeCycle> &
+    ZmlFilePipelinePage &
     Omit<InstanceMethod, 'fetch' | 'download'> &
     Data<TData> &
     TCustom
@@ -415,4 +416,17 @@ declare module '@zeppos/zml/kpay/page' {
 }
 declare module '@zeppos/zml/kpay/side' {
   export const sidePlugin: ZmlPluginFactory<[config: ZmlKPayConfig]>
+}
+
+interface ZmlFilePipelinePage {
+  /** Available after registering both file-pipeline plugins. Resolves to the received watch path. */
+  downloadFile(url: string, options?: { convertImage?: boolean; timeout?: number }): Promise<string>
+}
+
+declare module '@zeppos/zml/file-pipeline/page' {
+  export const pagePlugin: ZmlPluginFactory<[]>
+}
+
+declare module '@zeppos/zml/file-pipeline/side' {
+  export const sidePlugin: ZmlPluginFactory<[]>
 }

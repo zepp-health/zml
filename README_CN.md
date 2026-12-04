@@ -125,6 +125,8 @@ AppSideService(BaseSideService({
 
 [KiezelPay 官网](https://www.kiezelpay.com/) · [官方 Amazfit SDK（npm 包 kpay-amazfit）](https://www.npmjs.com/package/kpay-amazfit)
 
+手表页面可以按需接入[文件下载、转换与传输插件](./docs/zh/api.md#文件下载、转换与传输)。[图片下载示例](./examples/file-pipeline)演示从手机下载 PNG、转换并发送到手表显示。
+
 ### 更复杂的例子
 
 查看 [examples/helloworld3](./examples/helloworld3)

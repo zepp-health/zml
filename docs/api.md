@@ -147,6 +147,39 @@ Register the `app`, `page` and `app-service` plugins from `@zeppos/zml/3.0/modul
 
 For plugin installation order, App Service permissions and file callback ownership, see [Plugin architecture](./plugin.md).
 
+### File pipeline
+
+On API_LEVEL 3.0 and above, a page can download an HTTP(S) file through its phone companion and receive its path on the watch. Use the standard `App(BaseApp())` entry and register the plugins in the companion and the page that needs the file.
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/file-pipeline/side'
+
+BaseSideService.use(sidePlugin)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/home.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/file-pipeline/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({
+  async loadImage() {
+    const path = await this.downloadFile('https://docs.zepp.com/img/logo.png', {
+      convertImage: true, timeout: 60000,
+    })
+    return path // Pass this watch-local path to an IMG widget.
+  },
+}))
+```
+
+Call `loadImage()` from a button and handle its rejection. With `convertImage: true`, the companion downloads the PNG, converts it for the device, then sends the converted file over BLE. For an ordinary file, use `await this.downloadFile(url)` to transfer the original bytes. The promise resolves when the matching watch inbox file reaches `transferred`. Concurrent calls can use the same URL. The default end-to-end timeout is 60,000 ms.
+
+HTTP errors, conversion or transfer failures, timeout, and page destruction reject the promise. The plugin releases listeners and attempts to cancel outstanding native work. A conversion already in progress finishes before the companion removes its temporary files. The caller owns each successfully received watch file and can remove it with `rmSync({ path })` from `@zos/fs` after use. The [runnable example](https://github.com/zepp-health/zml/tree/main/examples/file-pipeline) displays the downloaded image and removes the previous one on replacement.
+
 ### kpay
 
 **kpay supports Zepp OS mini programs only. Watch faces are unsupported.**
