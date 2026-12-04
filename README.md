@@ -14,6 +14,15 @@ ZML`0.0.28` requires **API_LEVEL 3.6 or above**.
 
 ## Usage
 
+### Skill prompt for your agent
+
+Copy this prompt and replace the bracketed text with your feature.
+
+```text
+Use @zeppos/zml to implement [feature] in a Zepp OS mini program. Check zml.d.ts for the project's ZML version and consult docs/api.md and examples/ in the zepp-health/zml GitHub repository.
+Use BaseApp and BasePage on the watch and BaseSideService on the phone. Use this.httpRequest for HTTP, this.request for a reply from the peer, and this.call for a one-way notification. Register any required plugins with .use() on the relevant host.
+```
+
 ### httpRequest API
 
 Use http requests directly

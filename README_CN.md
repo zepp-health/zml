@@ -14,6 +14,15 @@ ZML`0.0.28` 要求 **API_LEVEL 3.6** 以上。
 
 ## 使用
 
+### 给 Agent 的技能指令
+
+复制下面的指令，把方括号里的内容换成你的需求。
+
+```text
+用 @zeppos/zml 为 Zepp OS 小程序实现[功能]。按项目使用的 ZML 版本核对 zml.d.ts，并参考 GitHub 仓库 zepp-health/zml 的 docs/zh/api.md 和 examples/。
+手表端使用 BaseApp 和 BasePage，手机伴生端使用 BaseSideService。HTTP 请求用 this.httpRequest，双端请求应答用 this.request，单向通知用 this.call。需要额外能力时，在对应端用 .use() 注册插件。
+```
+
 ### httpRequest API
 
 直接使用 http 请求
