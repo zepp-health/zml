@@ -147,6 +147,66 @@ Register the `app`, `page` and `app-service` plugins from `@zeppos/zml/3.0/modul
 
 For plugin installation order, App Service permissions and file callback ownership, see [Plugin architecture](./plugin.md).
 
+### kpay
+
+**kpay supports Zepp OS mini programs only. Watch faces are unsupported.**
+
+[KiezelPay website](https://www.kiezelpay.com/) · [Official Amazfit SDK on npm (kpay-amazfit)](https://www.npmjs.com/package/kpay-amazfit)
+
+The [purchase and restore example](https://github.com/zepp-health/zml/tree/main/examples/kpay) uses test mode by default. Set your merchant app ID in `shared/kpay-config.js` and rebuild to start a test purchase from the watch.
+
+Paid apps can opt into the three kpay entries included in ZML without adding another npm dependency. The watch starts the purchase, the phone companion checks the license with KiezelPay, and the payment page displays the purchase code and recovery address. Register the app with KiezelPay and replace the example `12345` with its KiezelPay app ID. Share the configuration between the watch and companion.
+
+Declare `data:os.device.info` in your `app.json` permissions. Add `page/kpay/index` to the target’s `module.page.pages` and set `module.app-side.path` to `app-side/index`.
+
+```js
+// shared/kpay-config.js
+export const kpayConfig = { id: 12345, testMode: true, trialEnabled: false }
+```
+
+```js
+// app.js
+import { BaseApp } from '@zeppos/zml/base-app'
+import { appPlugin } from '@zeppos/zml/kpay/app'
+import { kpayConfig } from './shared/kpay-config'
+
+BaseApp.use(appPlugin, { ...kpayConfig, dialogPath: 'page/kpay/index' })
+App(BaseApp())
+```
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/kpay/side'
+import { kpayConfig } from '../shared/kpay-config'
+
+BaseSideService.use(sidePlugin, kpayConfig)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/kpay/index.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/kpay/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({ kpayDialog: true }))
+```
+
+```js
+// page/home.js
+import { getKPay } from '@zeppos/zml/kpay/page'
+
+export async function onBuyPress() {
+  const pay = getKPay()
+  if (!pay.isLicensed()) await pay.startPurchase()
+}
+```
+
+Call `onBuyPress()` from your buy button and handle its Promise rejection. A resolved `startPurchase()` means the companion accepted the request. After KiezelPay confirms payment, the watch updates the license and closes the payment page. Read `isLicensed()` again in the business page’s `onResume` to use the last license status saved on the watch. It returns `false` during a trial.
+
+Set `trialEnabled` to enable the trial configured with the merchant. The example enables `testMode` for integration testing. It defaults to `false`. Switch both hosts to production before release. Test and production licenses are cached separately. When migrating an existing app, the companion reuses its KiezelPay account token and revalidates an existing purchase with the merchant service. Migrate the watch and companion to the ZML entries together.
+
 ### More complex example
 
 See [examples/helloworld3](https://github.com/zepp-health/zml/tree/main/examples/helloworld3)

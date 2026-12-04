@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { test } from 'node:test'
+import { setImmediate as flush } from 'node:timers/promises'
+
+globalThis.__DEBUG__ = false
+const native = { '@zos/utils': { log: { getLogger: () => console } } }
+globalThis.__$$R$$__ = (name) => native[name]
+const { appPlugin } = await import('./app.js')
+const { getKPay, pagePlugin } = await import('./page.js')
+const { sidePlugin } = await import('./side.js')
+const { wrapperMessage } = await import('../common/message.js')
+const { MessageBuilder } = await import('../../shared/message.js')
+delete globalThis.__$$R$$__
+
+function storage() {
+  const items = new Map()
+  return {
+    getItem: (key) => items.get(key),
+    setItem: (key, val) => items.set(key, val),
+  }
+}
+
+function fixture(t, config, fetch, phone = storage()) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000000 })
+  const watch = storage()
+  globalThis.settings = { settingsStorage: phone }
+  const routes = [],
+    texts = []
+  native['@zos/storage'] = { localStorage: watch }
+  native['@zos/device'] = {
+    getDeviceInfo: () => ({ deviceSource: 123, width: 480, height: 480 }),
+  }
+  native['@zos/router'] = {
+    push: ({ url }) => routes.push(url),
+    back: () => routes.push('back'),
+    exit: () => routes.push('exit'),
+  }
+  native['@zos/interaction'] = {
+    GESTURE_RIGHT: 4,
+    onGesture: t.mock.fn(),
+    offGesture: t.mock.fn(),
+  }
+  native['@zos/ui'] = {
+    widget: {},
+    align: {},
+    text_style: {},
+    prop: {},
+    createWidget: () => ({
+      setProperty(_, text) {
+        texts.push(text)
+      },
+    }),
+  }
+  globalThis.getApp = () => ({ port2: 42, _options: device })
+  const socket = new EventEmitter()
+  globalThis.messaging = { peerSocket: socket }
+  socket.send = (frame) => socket.emit('message', frame)
+  const rpc = wrapperMessage(new MessageBuilder())
+  const device = {
+    globalData: {},
+    messaging: rpc,
+    request: rpc.request.bind(rpc),
+    error: assert.fail,
+  }
+  rpc.start()
+  const remote = { messaging: rpc, fetch, call: rpc.call.bind(rpc) }
+  const app = appPlugin(device, { ...config, dialogPath: 'page/pay' })
+  const side = sidePlugin(remote, config)
+  side.onInit.call(remote)
+  app.onCreate.call(device)
+  t.after(() => {
+    app.onDestroy.call(device)
+    side.onDestroy.call(remote)
+    rpc.stop()
+  })
+  return { device, remote, app, side, rpc, routes, texts, watch, phone }
+}
+
+test('purchase RPC, recovery code, poll, licensed cache and dialog teardown', async (t) => {
+  const urls = []
+  const env = fixture(t, { id: 101 }, async ({ url }) => {
+    urls.push(new URL(url))
+    return {
+      status: 200,
+      body: JSON.stringify(
+        urls.length === 1
+          ? {
+              status: 'unlicensed',
+              paymentCode: '002345',
+              recheckTimeInSeconds: 2,
+            }
+          : { status: 'licensed', validityPeriodInDays: 1 },
+      ),
+    }
+  })
+  env.rpc.onRequest((req, reply) => reply(null, req.method))
+  await flush()
+  assert.equal(
+    await env.rpc.request({ method: 'business.echo' }),
+    'business.echo',
+  )
+  const kpay = getKPay()
+  assert.equal(kpay.isLicensed(), false)
+  assert.equal(urls.length, 0)
+  await kpay.startPurchase()
+  await flush()
+  assert.deepEqual(env.routes, ['page/pay'])
+  assert.equal(
+    urls[0].origin + urls[0].pathname,
+    'https://api.kiezelpay.com/api/v3/status',
+  )
+  const params = urls[0].searchParams
+  assert.equal(params.get('appid'), '101')
+  assert.equal(params.get('device'), '123')
+  assert.equal(params.get('test'), 'false')
+  assert.equal(params.get('skiptrial'), 'true')
+  assert.equal(
+    params.get('accounttoken'),
+    env.phone.getItem('KPAY_ACCOUNTTOKEN'),
+  )
+  assert.equal(pagePlugin({}), undefined)
+  const page = pagePlugin({ kpayDialog: true })
+  page.onInit()
+  page.build()
+  assert.match(env.texts.at(-1), /002345/)
+  t.mock.timers.tick(2000)
+  await flush()
+  assert.equal(kpay.isLicensed(), true)
+  assert.equal(env.texts.at(-1), 'Payment complete')
+  page.onDestroy()
+  t.mock.timers.tick(2000)
+  assert.deepEqual(env.routes, ['page/pay'])
+  assert.equal(native['@zos/interaction'].offGesture.mock.callCount(), 1)
+  await kpay.startPurchase()
+  await flush()
+  assert.equal(urls.length, 2)
+  await assert.rejects(
+    env.rpc.request({
+      method: 'KPAY_START_PURCHASE',
+      scope: 'zml.kpay.101.test',
+    }),
+    { message: 'kpay app ID or mode differs between hosts' },
+  )
+})
+
+test('trial expiry retries a failed fetch and ignores a response after the last owner exits', async (t) => {
+  let resolveLast
+  const urls = []
+  const config = { id: 9, trialEnabled: true, testMode: true }
+  const env = fixture(t, config, ({ url }) => {
+    urls.push(new URL(url))
+    if (urls.length === 1)
+      return Promise.resolve({
+        body: { status: 'trial', trialDurationInSeconds: 35 },
+      })
+    if (urls.length === 2) return Promise.reject(new Error('offline'))
+    return new Promise((resolve) => {
+      resolveLast = resolve
+    })
+  })
+  await flush()
+  assert.equal(urls[0].searchParams.get('test'), 'true')
+  assert.equal(urls[0].searchParams.get('skiptrial'), 'false')
+  assert.equal(getKPay().isLicensed(), false)
+  const second = { ...env.remote }
+  const plugin = sidePlugin(second, config)
+  plugin.onInit.call(second)
+  env.side.onDestroy.call(env.remote)
+  t.mock.timers.tick(35000)
+  await flush()
+  assert.equal(urls.length, 2)
+  t.mock.timers.tick(30000)
+  await flush()
+  assert.equal(urls.length, 3)
+  plugin.onDestroy.call(second)
+  resolveLast({ body: { status: 'licensed', validityPeriodInDays: 30 } })
+  await flush()
+  assert.equal(getKPay().isLicensed(), false)
+  assert.equal(env.phone.getItem('zml.kpay.9.live'), undefined)
+  assert.equal(JSON.parse(env.phone.getItem('zml.kpay.9.test')).status, 'trial')
+  t.mock.timers.tick(300000)
+  await flush()
+  assert.equal(urls.length, 3)
+})
+
+test('migrated purchases reuse the account token and await merchant confirmation', async (t) => {
+  const phone = storage()
+  phone.setItem('KPAY_ACCOUNTTOKEN', 'existing-token')
+  phone.setItem('KPAY_ISLICENSED', 'true')
+  let confirm
+  const env = fixture(
+    t,
+    { id: 101 },
+    ({ url }) => {
+      assert.equal(
+        new URL(url).searchParams.get('accounttoken'),
+        'existing-token',
+      )
+      return new Promise((resolve) => {
+        confirm = resolve
+      })
+    },
+    phone,
+  )
+  await flush()
+  assert.equal(getKPay().isLicensed(), false)
+  confirm({ body: { status: 'licensed', validityPeriodInDays: 7 } })
+  await flush()
+  assert.equal(getKPay().isLicensed(), true)
+  await env.rpc.call({
+    method: 'KPAY_STATUS',
+    scope: 'zml.kpay.101.test',
+    data: { status: 'unlicensed', paymentCode: 'TEST' },
+  })
+  assert.equal(getKPay().isLicensed(), true)
+  assert.deepEqual(env.routes, [])
+  const previous = getKPay()
+  env.app.onDestroy.call(env.device)
+  await assert.rejects(previous.startPurchase(), /destroyed/)
+})
+
+// Behavioral cases from kpay-amazfit 2.0.4 app/ and app-side/. Its npm package ships no tests.
+test('a short trial rechecks at its server deadline, measured from installation', async (t) => {
+  const phone = storage()
+  phone.setItem('KPAY_INSTALLTIMESTAMP', String(1000000 - 4000))
+  const replies = [
+    { status: 'trial', trialDurationInSeconds: 5 },
+    { status: 'unlicensed', paymentCode: 123456, recheckTimeInSeconds: 30 },
+  ]
+  const fetch = t.mock.fn(async () => ({ body: replies.shift() }))
+  const env = fixture(t, { id: 1, trialEnabled: true }, fetch, phone)
+  await flush()
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.deepEqual(env.routes, [])
+  t.mock.timers.tick(999)
+  await flush()
+  assert.equal(fetch.mock.callCount(), 1)
+  t.mock.timers.tick(1)
+  await flush()
+  assert.equal(fetch.mock.callCount(), 2)
+  assert.deepEqual(env.routes, ['page/pay'])
+})
+
+test('a purchase during a trial bypasses its remaining time and requests skiptrial', async (t) => {
+  const params = []
+  const env = fixture(t, { id: 2, trialEnabled: true }, async ({ url }) => {
+    params.push(new URL(url).searchParams)
+    return {
+      body:
+        params.length === 1
+          ? { status: 'trial', trialDurationInSeconds: 3600 }
+          : {
+              status: 'unlicensed',
+              paymentCode: '008801',
+              recheckTimeInSeconds: 10,
+            },
+    }
+  })
+  await flush()
+  await getKPay().startPurchase()
+  await flush()
+  assert.deepEqual(
+    params.map((p) => p.get('skiptrial')),
+    ['false', 'true'],
+  )
+  assert.equal(env.watch.getItem('zml.kpay.2.live.code'), '008801')
+  assert.deepEqual(env.routes, ['page/pay'])
+})
+
+test('an unanswered watch ping retries after 30 seconds and duplicate replies start only one fetch', async (t) => {
+  const fetch = t.mock.fn(async () => ({
+    body: { status: 'licensed', validityPeriodInDays: 1 },
+  }))
+  const env = fixture(t, { id: 3 }, fetch)
+  await flush()
+  const pings = []
+  const send = env.remote.call
+  env.remote.call = async (message) => {
+    if (message.method === 'KPAY_PING') {
+      pings.push(message)
+      return
+    }
+    return send(message)
+  }
+  await getKPay().startPurchase()
+  assert.equal(pings.length, 1)
+  t.mock.timers.tick(29999)
+  await flush()
+  assert.equal(pings.length, 1)
+  assert.equal(fetch.mock.callCount(), 0)
+  t.mock.timers.tick(1)
+  assert.equal(pings.length, 2)
+  await Promise.all(
+    pings.map((p) => env.rpc.request({ method: p.method, scope: p.scope })),
+  )
+  await flush()
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.ok(getKPay().isLicensed())
+  t.mock.timers.tick(60000)
+  assert.equal(pings.length, 2)
+})
+
+test('an expired license is revalidated on the next check and a changed merchant status replaces it', async (t) => {
+  const phone = storage()
+  phone.setItem(
+    'zml.kpay.4.live',
+    JSON.stringify({ status: 'licensed', model: '123', validUntil: 1001000 }),
+  )
+  const fetch = t.mock.fn(async () => ({
+    body: {
+      status: 'unlicensed',
+      paymentCode: '990011',
+      recheckTimeInSeconds: 15,
+    },
+  }))
+  const env = fixture(t, { id: 4 }, fetch, phone)
+  await flush()
+  assert.ok(getKPay().isLicensed())
+  assert.equal(fetch.mock.callCount(), 0)
+  t.mock.timers.tick(1001)
+  await getKPay().startPurchase()
+  await flush()
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(getKPay().isLicensed(), false)
+  assert.deepEqual(env.routes, ['page/pay'])
+})
+
+test('an open purchase page updates the code, consumes unpaid back swipes and closes once when paid', async (t) => {
+  const env = fixture(t, { id: 5 }, assert.fail)
+  await flush()
+  const notify = (status, paymentCode) =>
+    env.rpc.call({
+      method: 'KPAY_STATUS',
+      scope: 'zml.kpay.5.live',
+      data: { status, paymentCode },
+    })
+  await notify('unlicensed', '000001')
+  await notify('unlicensed', '000002')
+  assert.deepEqual(env.routes, ['page/pay'])
+  const page = pagePlugin({ kpayDialog: true })
+  page.onInit()
+  page.build()
+  const callback =
+    native['@zos/interaction'].onGesture.mock.calls[0].arguments[0].callback
+  assert.equal(callback(99), false)
+  assert.equal(callback(4), true)
+  assert.match(env.texts.at(-1), /000002/)
+  await notify('unlicensed', '000003')
+  assert.match(env.texts.at(-1), /000003/)
+  await notify('licensed', null)
+  assert.equal(callback(4), false)
+  assert.equal(env.watch.getItem('zml.kpay.5.live.code'), '')
+  t.mock.timers.tick(1999)
+  assert.deepEqual(env.routes, ['page/pay', 'exit'])
+  t.mock.timers.tick(1)
+  assert.deepEqual(env.routes, ['page/pay', 'exit', 'back'])
+  page.onDestroy()
+  assert.equal(native['@zos/interaction'].offGesture.mock.callCount(), 1)
+})
+
+test('invalid merchant responses retry without granting a license', async (t) => {
+  const responses = [
+    { status: 503, body: { status: 'licensed' } },
+    { body: 'invalid JSON' },
+    { body: {} },
+    { body: { status: 'licensed', validityPeriodInDays: 1 } },
+  ]
+  const fetch = t.mock.fn(async () => responses.shift())
+  fixture(t, { id: 6 }, fetch)
+  await flush()
+  await getKPay().startPurchase()
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await flush()
+    assert.equal(fetch.mock.callCount(), attempt)
+    assert.equal(getKPay().isLicensed(), false)
+    t.mock.timers.tick(30000)
+  }
+  await flush()
+  assert.equal(fetch.mock.callCount(), 4)
+  assert.equal(getKPay().isLicensed(), true)
+})

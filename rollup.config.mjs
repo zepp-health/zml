@@ -28,6 +28,10 @@ const dist2 = 'dist/2.0/'
 const dist3 = 'dist/3.0/'
 
 export default [
+  ...['app', 'page', 'side'].map((host) => ({
+    input: `src/core/kpay/${host}.js`,
+    output: { file: `dist/kpay/${host}.js`, format: 'es', plugins },
+  })),
   /* #region  metrics functions */
   {
     input: 'src/core/device/metrics/index.js',

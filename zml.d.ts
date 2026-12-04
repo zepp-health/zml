@@ -395,3 +395,24 @@ declare module '@zeppos/zml/3.0/module/messaging/plugin/side' {
   export const API_LEVEL: '3.0'
   export const messagingPlugin: ZmlPluginFactory<[]>
 }
+
+interface ZmlKPayConfig {
+  id: number | string
+  trialEnabled?: boolean
+  testMode?: boolean
+}
+interface ZmlKPay {
+  isLicensed(): boolean
+  startPurchase(): Promise<void>
+}
+
+declare module '@zeppos/zml/kpay/app' {
+  export const appPlugin: ZmlPluginFactory<[config: ZmlKPayConfig & { dialogPath: string }]>
+}
+declare module '@zeppos/zml/kpay/page' {
+  export const pagePlugin: ZmlPluginFactory<[]>
+  export function getKPay(): ZmlKPay
+}
+declare module '@zeppos/zml/kpay/side' {
+  export const sidePlugin: ZmlPluginFactory<[config: ZmlKPayConfig]>
+}

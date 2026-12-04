@@ -121,6 +121,10 @@ AppSideService(BaseSideService({
 
 完整参数、回调和资源释放示例见 [API 参考](./docs/zh/api.md)。插件依赖、生命周期和 App Service 权限见[插件指南](./docs/zh/plugin.md)。
 
+内置的 kpay 支付插件仅支持 Zepp OS 小程序，不支持表盘。参见 [kpay 使用说明](./docs/zh/api.md#kpay)和[购买与恢复示例](./examples/kpay)。
+
+[KiezelPay 官网](https://www.kiezelpay.com/) · [官方 Amazfit SDK（npm 包 kpay-amazfit）](https://www.npmjs.com/package/kpay-amazfit)
+
 ### 更复杂的例子
 
 查看 [examples/helloworld3](./examples/helloworld3)

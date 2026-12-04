@@ -121,6 +121,10 @@ AppSideService(BaseSideService({
 
 See the [API reference](./docs/api.md) for options, callbacks and cleanup, and the [plugin guide](./docs/plugin.md) for dependencies, lifecycle and App Service permissions.
 
+The built-in kpay payment plugin supports Zepp OS mini programs only. Watch faces are unsupported. See the [kpay setup guide](./docs/api.md#kpay) and the [purchase and restore example](./examples/kpay).
+
+[KiezelPay website](https://www.kiezelpay.com/) · [Official Amazfit SDK on npm (kpay-amazfit)](https://www.npmjs.com/package/kpay-amazfit)
+
 ### More complex example
 
 See [examples/helloworld3](./examples/helloworld3)

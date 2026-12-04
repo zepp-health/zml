@@ -147,6 +147,66 @@ App、页面和后台服务分别注册 `@zeppos/zml/3.0/module/app-service/plug
 
 插件安装顺序、App Service 权限和文件回调归属见[插件系统架构](./plugin.md)。
 
+### kpay
+
+**kpay 仅支持 Zepp OS 小程序，不支持表盘。**
+
+[KiezelPay 官网](https://www.kiezelpay.com/) · [官方 Amazfit SDK（npm 包 kpay-amazfit）](https://www.npmjs.com/package/kpay-amazfit)
+
+[购买与恢复示例](https://github.com/zepp-health/zml/tree/main/examples/kpay)默认使用测试模式。在 `shared/kpay-config.js` 填入商户应用 ID 后重新构建，即可从手表首页发起测试购买。
+
+收费应用可以按需导入 ZML 的三个 kpay 插件入口，无需额外 npm 依赖。手表 App 发起购买，手机伴生服务向 KiezelPay 查询授权，购买页显示付款码和已购恢复入口。请在 KiezelPay 商户后台注册应用，把示例的 `12345` 换成该应用的 KiezelPay ID。两端使用同一份配置。
+
+在 `app.json` 的 `permissions` 中声明 `data:os.device.info`。在对应 target 的 `module.page.pages` 中加入 `page/kpay/index`，并将 `module.app-side.path` 指向 `app-side/index`。
+
+```js
+// shared/kpay-config.js
+export const kpayConfig = { id: 12345, testMode: true, trialEnabled: false }
+```
+
+```js
+// app.js
+import { BaseApp } from '@zeppos/zml/base-app'
+import { appPlugin } from '@zeppos/zml/kpay/app'
+import { kpayConfig } from './shared/kpay-config'
+
+BaseApp.use(appPlugin, { ...kpayConfig, dialogPath: 'page/kpay/index' })
+App(BaseApp())
+```
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/kpay/side'
+import { kpayConfig } from '../shared/kpay-config'
+
+BaseSideService.use(sidePlugin, kpayConfig)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/kpay/index.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/kpay/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({ kpayDialog: true }))
+```
+
+```js
+// page/home.js
+import { getKPay } from '@zeppos/zml/kpay/page'
+
+export async function onBuyPress() {
+  const pay = getKPay()
+  if (!pay.isLicensed()) await pay.startPurchase()
+}
+```
+
+在购买按钮事件里调用 `onBuyPress()` 并处理 Promise 拒绝。`startPurchase()` 成功表示伴生服务已接受请求。用户完成付款后，插件收到授权状态并自动关闭购买页。在业务页面的 `onResume` 中再次调用 `isLicensed()` 读取手表保存的最近一次授权结果。试用期间它仍返回 `false`。
+
+`trialEnabled` 启用商户端配置的试用期。`testMode` 默认是 `false`，示例为联调显式设为 `true`。发布前将两端切回正式模式，测试和正式授权分别缓存。迁移已有应用时，插件复用伴生端保存的 KiezelPay 账户标识，并向商户服务重新核对已有购买。手表和伴生端需要一起接入这些 ZML 入口。
+
 ### 更复杂的例子
 
 查看 [examples/helloworld3](https://github.com/zepp-health/zml/tree/main/examples/helloworld3)
