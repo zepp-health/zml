@@ -71,7 +71,7 @@ See [examples/helloworld1](https://github.com/zepp-health/zml/tree/main/examples
 
 ### request APIs
 
-Device apps, pages and phone companion services can use these methods in either direction.
+**The watch must establish the connection before messages can flow in both directions.** On first connection and after a disconnect, the watch can send a ready notification such as `this.call({ method: 'ready' })`. Once the phone companion receives it in `onCall`, it can send requests or notifications to the watch. The watch can also use its first application request to establish the connection. In that case, receipt in the companion’s `onRequest` confirms it is ready. Messages sent by the companion before the connection is established cannot reach the watch.
 
 | API | Behavior |
 | --- | --- |

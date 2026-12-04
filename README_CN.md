@@ -12,6 +12,8 @@
 
 ZML`0.0.28` 要求 **API_LEVEL 3.6** 以上。
 
+**通信连接必须由手表发起。** 首次连接或断线重连时，手表先用 `this.request()` 或 `this.call()` 向手机伴生服务发送消息。连接建立前，伴生服务发出的消息无法送达手表。
+
 ## 使用
 
 ### 给 Agent 的技能指令
@@ -21,6 +23,7 @@ ZML`0.0.28` 要求 **API_LEVEL 3.6** 以上。
 ```text
 用 @zeppos/zml 为 Zepp OS 小程序实现[功能]。按项目使用的 ZML 版本核对 zml.d.ts，并参考 GitHub 仓库 zepp-health/zml 的 docs/zh/api.md 和 examples/。
 手表端使用 BaseApp 和 BasePage，手机伴生端使用 BaseSideService。HTTP 请求用 this.httpRequest，双端请求应答用 this.request，单向通知用 this.call。需要额外能力时，在对应端用 .use() 注册插件。
+首次连接和断线重连都由手表先发消息，伴生服务收到后再向手表发送请求或通知。
 ```
 
 ### httpRequest API
