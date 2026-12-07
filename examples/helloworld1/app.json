@@ -1,16 +1,16 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 27233,
-    "appName": "helloworld-httpRequest",
+    "appId": 1000840,
+    "appName": "ZML HTTP Proxy",
     "appType": "app",
     "version": {
       "code": 1,
-      "name": "1.0.1"
+      "name": "1.0.0"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "helloworld"
+    "description": "Send HTTP requests through the phone companion service"
   },
   "permissions": ["data:os.device.info"],
   "runtime": {
@@ -49,10 +49,10 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "helloworld-1.0"
+      "appName": "ZML HTTP Proxy"
     },
     "zh-CN": {
-      "appName": "你好世界-1.0"
+      "appName": "ZML HTTP 代理"
     }
   },
   "defaultLanguage": "zh-CN"

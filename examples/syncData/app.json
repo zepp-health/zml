@@ -1,16 +1,16 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 1000840,
-    "appName": "SimpleSyncHealthData",
+    "appId": 1000845,
+    "appName": "ZML Health Sync",
     "appType": "app",
     "version": {
       "code": 1,
-      "name": "1.0.1"
+      "name": "1.0.0"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "simple sync health data"
+    "description": "Sync heart rate and geolocation data"
   },
   "permissions": ["data:os.device.info", "data:user.hd.heart_rate", "device:os.geolocation"],
   "runtime": {
@@ -51,10 +51,10 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "SimpleSyncHealthData"
+      "appName": "ZML Health Sync"
     },
     "zh-CN": {
-      "appName": "简单同步健康数据"
+      "appName": "ZML 健康数据同步"
     }
   },
   "defaultLanguage": "zh-CN"

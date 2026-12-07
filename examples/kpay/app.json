@@ -1,8 +1,8 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 1000841,
-    "appName": "kpay demo",
+    "appId": 1000843,
+    "appName": "ZML KPay Demo",
     "description": "Purchase and restore access with the ZML kpay plugin",
     "appType": "app",
     "version": { "code": 1, "name": "1.0.0" },
@@ -24,5 +24,8 @@
     }
   },
   "defaultLanguage": "en-US",
-  "i18n": { "en-US": { "appName": "kpay demo" } }
+  "i18n": {
+    "en-US": { "appName": "ZML KPay Demo" },
+    "zh-CN": { "appName": "ZML 支付测试" }
+  }
 }

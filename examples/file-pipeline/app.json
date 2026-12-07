@@ -1,9 +1,9 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 1000842,
-    "appName": "File pipeline",
-    "description": "Download and display a converted PNG on the watch",
+    "appId": 1000844,
+    "appName": "ZML Image Transfer",
+    "description": "Send a phone file to the watch or download and display a converted PNG",
     "appType": "app",
     "version": { "code": 1, "name": "1.0.0" },
     "icon": "icon.png",
@@ -17,12 +17,16 @@
     "common": {
       "module": {
         "page": { "pages": ["page/home"] },
-        "app-side": { "path": "app-side/index" }
+        "app-side": { "path": "app-side/index" },
+        "setting": { "path": "setting/index" }
       },
       "platforms": [{ "st": "r" }, { "st": "s" }, { "st": "b" }],
       "designWidth": 480
     }
   },
   "defaultLanguage": "en-US",
-  "i18n": { "en-US": { "appName": "File pipeline" } }
+  "i18n": {
+    "en-US": { "appName": "ZML Image Transfer" },
+    "zh-CN": { "appName": "ZML 图片传输" }
+  }
 }

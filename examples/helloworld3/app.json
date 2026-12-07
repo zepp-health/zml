@@ -1,16 +1,16 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 1000840,
-    "appName": "helloworld3",
+    "appId": 1000842,
+    "appName": "ZML Connectivity Demo",
     "appType": "app",
     "version": {
       "code": 1,
-      "name": "1.0.1"
+      "name": "1.0.0"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "helloworld"
+    "description": "ZML messaging, HTTP proxy, and file transfer demo"
   },
   "permissions": ["data:os.device.info"],
   "runtime": {
@@ -55,10 +55,10 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "helloworld-3.0"
+      "appName": "ZML Connectivity Demo"
     },
     "zh-CN": {
-      "appName": "你好世界-3.0"
+      "appName": "ZML 通信测试"
     }
   },
   "defaultLanguage": "zh-CN"
