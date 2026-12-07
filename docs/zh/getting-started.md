@@ -43,6 +43,8 @@ Page(BasePage({
 npm install @zeppos/zml
 ```
 
+使用 AI 编程助手？运行 `npx @zeppos/zml --skill` 或在 [AI Agent 技能](./skill) 复制提示词。
+
 ## 使用
 
 ### `app.js`

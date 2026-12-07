@@ -41,6 +41,8 @@ Using the `zml` library allows you to focus on the implementation of business lo
 npm install @zeppos/zml
 ```
 
+Using an AI coding agent? Run `npx @zeppos/zml --skill` or copy the prompt from [Skill for AI agents](./skill).
+
 ## Usage
 
 ### `app.js`

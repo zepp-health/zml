@@ -10,23 +10,23 @@ The standard `base-app`, `base-page` and `base-side` entries target API_LEVEL 3.
 
 **The watch must initiate the connection.** On first connection and after a disconnect, the watch sends a message to the phone companion service using `this.request()` or `this.call()`. Messages sent by the companion before the connection is established cannot reach the watch.
 
-## Usage
-
-### Skill prompt for your agent
-
-Run `npx @zeppos/zml --skill` to print the full guide for AI agents. It covers
-the host entry points, HTTP, messaging, files, background services, payments,
-plugin architecture and how to adapt an existing app to ZML. The same guide is
-in [SKILL.md](./SKILL.md).
+## Install
 
 ```sh
-npx @zeppos/zml --skill
+npm i @zeppos/zml
 ```
 
-To use it with your agent, paste the output into the conversation, or point the
-agent at `SKILL.md` in this repository. When adding ZML to an app, have the
-agent check `zml.d.ts` for the installed API surface and consult `docs/api.md`
-and `examples/` for details.
+### AI Agent Skill
+
+Paste this prompt into your AI coding agent (uses [SKILL.md](./SKILL.md)):
+
+```text
+Install `@zeppos/zml` if missing, read its skill via `npx @zeppos/zml --skill` (or https://raw.githubusercontent.com/zepp-health/zml/main/SKILL.md), check `zml.d.ts`, implement [feature], and verify with `tsc --noEmit`.
+```
+
+Or print the skill locally: `npx @zeppos/zml --skill`.
+
+## Usage
 
 ### httpRequest API
 

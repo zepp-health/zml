@@ -1,81 +1,44 @@
 ---
 name: zml
 description: >-
-  Build, migrate, or debug Zepp OS mini programs using @zeppos/zml for watch and
-  companion messaging, HTTP, file transfer, settings, App Service, kpay, or plugins.
+  Use when building, migrating, or debugging Zepp OS mini programs with
+  @zeppos/zml (messaging, HTTP, file transfer, file-pipeline, settings,
+  App Service, kpay, or ZML plugins).
 ---
 
-# ZML for Zepp OS mini programs
+# ZML (`@zeppos/zml`)
 
-## Start here
+## Setup & Hosts
 
-Check the app's resolved ZML version, the installed package's exports and `zml.d.ts`,
-and `runtime.apiVersion` and module paths in `app.json`. Use these standard entries
-for API_LEVEL 3.0+ (ZML 0.0.28 requires 3.6+). For older targets, check which
-versioned plugins the installed package provides.
+Check installed `@zeppos/zml` version, `zml.d.ts`, and `app.json` (`runtime.apiVersion`, `module.app-side.path`, optional `module.setting.path`).
+Standard entries require **API_LEVEL 3.0+** (0.0.28 requires **3.6+**). For 1.0/2.0, combine `@zeppos/zml/base/base-{app,page,side}` with `@zeppos/zml/<level>/module/messaging/plugin/<app|page|side>`.
 
-| Host | Import from `@zeppos/zml/` | Registration |
-| --- | --- | --- |
-| Watch App | `base-app` | `App(BaseApp(options))` |
-| Watch page | `base-page` | `Page(BasePage(options))` |
-| Phone companion | `base-side` | `AppSideService(BaseSideService(options))` |
+| Host | Import (`@zeppos/zml/...`) | Register | Host-only hooks & built-ins |
+| --- | --- | --- | --- |
+| Watch App | `base-app` | `App(BaseApp(opts))` | `globalData`, `onCreate`, `httpRequest` |
+| Watch Page | `base-page` | `Page(BasePage(opts))` | `state`, `onInit`/`build`/`onResume`/`onPause`, `httpRequest` |
+| Companion | `base-side` | `AppSideService(BaseSideService(opts))` | `state`, `settings`, `onInit`/`onRun`, `onSettingsChange`, `onInputFile`, `fetch`, `download`, `convert` |
 
-The standard entries include messaging and file transfer. Initialize the watch App
-provider before pages. Register the companion at `module.app-side.path` and the optional
-settings page at `module.setting.path` in the active target.
+All standard hosts include messaging (`request`, `call`, `onRequest`, `onCall`), file transfer (`sendFile`, `onReceivedFile`), `log`/`debug`/`error`, and `onDestroy`. Initialize `BaseApp` before pages.
 
-## Messaging and HTTP
+## Hard Invariants
 
-**The watch must send first on initial connection and after a disconnect.** Use the
-first business `request` or a ready `call`. The companion can send back after it receives
-that message in `onRequest` or `onCall`.
+- **Watch initiates:** On initial connect and after every disconnect, the watch MUST send the first `request` or `call`; earlier companion sends cannot reach the watch.
+- **Reply only to owned methods:** `request(data, opts?)` awaits `reply(null, data)` or `reply(error)`. Ignore unknown methods in `onRequest` so built-in plugins (`httpRequest`, `file-pipeline`, `kpay`) handle theirs. `call(data)` is one-way (`Promise<void>`).
+- **Plugin order & host isolation:** Call `Base*.use(plugin, ...args)` **before** `App/Page/AppSideService(Base*(opts))`. Never cross-register plugins across hosts or use another host's hooks/props.
+- **Cleanup & async safety:** Keep state per instance; detach listeners (`off`, `offChange`) with the exact original callback; clear timers / dispose in `onDestroy`; guard late async results before touching UI.
 
-- `request` waits for the peer's `reply(null, result)` or `reply(error)`. Reply only to
-  methods the handler owns. `call` is one-way and resolves on local send.
-  [Messaging example](./examples/helloworld2).
-- The watch calls `this.httpRequest({ method, url })` and the companion fetches.
-  Handle rejected requests and check the response `status`.
-  [HTTP example](./examples/helloworld1).
+## Core Patterns & Opt-in Plugins
 
-## Feature entry points
+- **HTTP:** Watch calls `this.httpRequest({ method, url, headers?, body?, timeout? })` (proxied via companion `fetch`); handle rejections and check `res.status`.
+- **File pipeline:** Register `pagePlugin` (`@zeppos/zml/file-pipeline/page`) + `sidePlugin` (`@zeppos/zml/file-pipeline/side`). Call `this.downloadFile(url, { convertImage?, timeout? })` (guard optional method in strict TS); resolves to watch path after `transferred`; caller deletes owned files (`rmSync`).
+- **Files & settings:** `sendFile(path, opts?)` returns a native task. In `onReceivedFile(file)`, listen for changes **and** check current `readyState`; read `file.filePath` after `transferred`. Companion `onSettingsChange` (`key` may be `null`) and `onInputFile` also fire on cold start after sync init.
+- **App Service (watch):** Add `device:os.bg_service` and `module.app-service.services` in `app.json`; register `@zeppos/zml/3.0/module/app-service/plugin/{app,page,app-service}`; use `BgService.instance(manifestPath)` (cold start -> `onInit`, running -> `onEvent`).
+- **kpay (mini programs only, no watch faces):** Add `data:os.device.info` and `page/kpay/index` in `module.page.pages`; register `@zeppos/zml/kpay/{app,page,side}` with shared `{ id, testMode?, trialEnabled? }` (`app` adds `dialogPath`; dialog page passes `{ kpayDialog: true }`); recheck `getKPay().isLicensed()` in `onResume`.
+- **Helpers:** `@zeppos/zml/metrics` (`dp`/`sp`), `@zeppos/zml/3.0/module/disposable/plugin/{app,page}` (`Disposable`, `getAppDisposer`, `getModuleDisposer`), `@zeppos/zml/3.0/module/qs/index` (`parse`/`stringify`).
 
-- **Download.** Register `pagePlugin` from `@zeppos/zml/file-pipeline/page` on the watch
-  page with `BasePage.use(pagePlugin)` before `Page(BasePage(options))`. Register
-  `sidePlugin` from `@zeppos/zml/file-pipeline/side` on the companion.
-  `downloadFile(url, { convertImage: true })` converts an image for display. Omit the
-  option for original bytes. Success returns the matching watch file's path after
-  `transferred`. Delete files the caller owns after use.
-- **Files and settings.** `sendFile` returns a native task. In `onReceivedFile`, listen
-  for changes and check the current `readyState`. Use `file.filePath` after
-  `transferred`. The settings page writes via `settingsStorage`. The companion's
-  `onSettingsChange` and `onInputFile` also receive cold-start events after synchronous
-  initialization.
-  [Download, transfer and picker example](./examples/file-pipeline).
-- **Watch App Service.** Declare `device:os.bg_service` and list the service path in
-  `module.app-service.services`. Register the App, page and service plugins. Use
-  `BgService.instance(manifestPath)`. Cold startup delivers params to `onInit` and a
-  running service handles them in `onEvent`. [Example](./examples/background-service).
-- **kpay.** Register the watch App, payment page and companion plugins. Share the
-  merchant ID and test mode across hosts, then recheck `isLicensed()` on page resume.
-  [Example](./examples/kpay).
+## Verification
 
-The examples use `link:../..` to build against this repository. In a separate app,
-install the intended ZML version and copy any helpers imported from `examples/shared`.
-
-## Lifecycle and verification
-
-`Base.use(factory, ...args)` registers the plugin on that host and returns the same
-host function for chaining. Keep the usual two steps: call `BasePage.use(pagePlugin)`,
-then call `Page(BasePage(options))`. Each subsequent `BasePage(options)` installs
-the registered plugins on its page configuration.
-
-When changing plugin typings, type-check an existing caller that ignores the return
-from `use()` and run its registration and construction path. TypeScript cannot infer
-which plugins another module has already registered.
-
-Keep resources per instance. Remove task listeners with `off` using the original
-callback, clear timers in `onDestroy` and guard late results before updating UI.
-Build for the app's target and verify the paths you changed on the watch and phone,
-including reconnect or cold start where applicable.
-
-[API reference](./docs/api.md) · [Plugin architecture](./docs/plugin.md)
+- Run `tsc --noEmit` — strict `zml.d.ts` catches host mismatches, wrong hooks, and invalid options/callbacks.
+- Check `node_modules/@zeppos/zml/zml.d.ts` and `docs/api.md` only when exact signatures/options are needed.
+- Build for target and test watch + phone, including disconnect/reconnect and cold-start paths.

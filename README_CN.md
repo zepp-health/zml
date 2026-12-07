@@ -10,17 +10,23 @@
 
 **通信连接必须由手表发起。** 首次连接或断线重连时，手表先用 `this.request()` 或 `this.call()` 向手机伴生服务发送消息。连接建立前，伴生服务发出的消息无法送达手表。
 
-## 使用
-
-### 给 Agent 的技能指令
-
-运行 `npx @zeppos/zml --skill` 输出完整指引（英文），涵盖各端入口、HTTP、双端通信、文件、后台服务、支付、插件架构，以及如何把已有应用适配到 ZML。指引原文在 [SKILL.md](./SKILL.md)。
+## 安装
 
 ```sh
-npx @zeppos/zml --skill
+npm i @zeppos/zml
 ```
 
-把它粘贴给 Agent，或让 Agent 直接阅读仓库里的 `SKILL.md`。适配应用时，让 Agent 按项目使用的版本核对 `zml.d.ts`，并参考 `docs/zh/api.md` 和 `examples/`。
+### AI Agent 技能
+
+将下面提示词直接发给 AI 编程助手（对应 [SKILL.md](./SKILL.md)）：
+
+```text
+若未安装请先安装 `@zeppos/zml`，通过 `npx @zeppos/zml --skill`（或 https://raw.githubusercontent.com/zepp-health/zml/main/SKILL.md）阅读技能指引并核对 `zml.d.ts`，然后实现[功能]并运行 `tsc --noEmit` 验证。
+```
+
+也可以本地输出指引：`npx @zeppos/zml --skill`。
+
+## 使用
 
 ### httpRequest API
 
