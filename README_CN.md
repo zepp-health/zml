@@ -18,13 +18,13 @@ ZML`0.0.28` 要求 **API_LEVEL 3.6** 以上。
 
 ### 给 Agent 的技能指令
 
-复制下面的指令，把方括号里的内容换成你的需求。
+运行 `npx @zeppos/zml --skill` 输出完整指引（英文），涵盖各端入口、HTTP、双端通信、文件、后台服务、支付、插件架构，以及如何把已有应用适配到 ZML。指引原文在 [SKILL.md](./SKILL.md)。
 
-```text
-用 @zeppos/zml 为 Zepp OS 小程序实现[功能]。按项目使用的 ZML 版本核对 zml.d.ts，并参考 GitHub 仓库 zepp-health/zml 的 docs/zh/api.md 和 examples/。
-手表端使用 BaseApp 和 BasePage，手机伴生端使用 BaseSideService。HTTP 请求用 this.httpRequest，双端请求应答用 this.request，单向通知用 this.call。需要额外能力时，在对应端用 .use() 注册插件。
-首次连接和断线重连都由手表先发消息，伴生服务收到后再向手表发送请求或通知。
+```sh
+npx @zeppos/zml --skill
 ```
+
+把它粘贴给 Agent，或让 Agent 直接阅读仓库里的 `SKILL.md`。适配应用时，让 Agent 按项目使用的版本核对 `zml.d.ts`，并参考 `docs/zh/api.md` 和 `examples/`。
 
 ### httpRequest API
 

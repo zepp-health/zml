@@ -18,13 +18,19 @@ ZML`0.0.28` requires **API_LEVEL 3.6 or above**.
 
 ### Skill prompt for your agent
 
-Copy this prompt and replace the bracketed text with your feature.
+Run `npx @zeppos/zml --skill` to print the full guide for AI agents. It covers
+the host entry points, HTTP, messaging, files, background services, payments,
+plugin architecture and how to adapt an existing app to ZML. The same guide is
+in [SKILL.md](./SKILL.md).
 
-```text
-Use @zeppos/zml to implement [feature] in a Zepp OS mini program. Check zml.d.ts for the project's ZML version and consult docs/api.md and examples/ in the zepp-health/zml GitHub repository.
-Use BaseApp and BasePage on the watch and BaseSideService on the phone. Use this.httpRequest for HTTP, this.request for a reply from the peer, and this.call for a one-way notification. Register any required plugins with .use() on the relevant host.
-On first connection and after a disconnect, have the watch send the first message. Wait until the companion receives it before sending requests or notifications to the watch.
+```sh
+npx @zeppos/zml --skill
 ```
+
+To use it with your agent, paste the output into the conversation, or point the
+agent at `SKILL.md` in this repository. When adding ZML to an app, have the
+agent check `zml.d.ts` for the installed API surface and consult `docs/api.md`
+and `examples/` for details.
 
 ### httpRequest API
 

@@ -5,6 +5,9 @@
   "zeppos": true,
   "typings": "./zml.d.ts",
   "type": "module",
+  "bin": {
+    "zml": "./bin/zml.js"
+  },
   "keywords": [
     "ZeppOS"
   ],
@@ -34,6 +37,8 @@
     "dist",
     "!dist/**/*.debug.js",
     "zml.d.ts",
+    "SKILL.md",
+    "bin",
     "examples",
     "README_CN.md",
     "README.md"
