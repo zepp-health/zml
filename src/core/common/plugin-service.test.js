@@ -9,7 +9,8 @@ test('app, page and side-service factories keep lifecycle hooks on their own ins
   globalThis.getApp = () => ({ _options: { globalData: {} } })
   for (const base of [BaseApp, BasePage, BaseSideService]) {
     const calls = []
-    base.use(({ name }) => ({ onDestroy: () => calls.push(name) }))
+    const plugin = ({ name }) => ({ onDestroy: () => calls.push(name) })
+    assert.equal(base.use(plugin), base)
     const first = base({ name: 'first' })
     const second = base({ name: 'second' })
     first.onDestroy()

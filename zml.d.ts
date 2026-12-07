@@ -13,6 +13,7 @@ type ZmlPluginFactory<T extends any[]> = ((
 }
 
 interface ZmlPlugins {
+  /** Registers on this host. Both overloads return the same host for chaining. */
   use<T extends any[]>(factory: ZmlPluginFactory<T>, ...args: T): this
   use(mixin: Record<string, any>): this
 }
@@ -123,7 +124,7 @@ declare module '@zeppos/zml/base-page' {
     TData extends DataOption,
     TCustom extends CustomOption,
   > = OptionalInterface<ILifeCycle> &
-    ZmlFilePipelinePage &
+    Partial<ZmlFilePipelinePage> &
     Omit<InstanceMethod, 'fetch' | 'download'> &
     Data<TData> &
     TCustom
