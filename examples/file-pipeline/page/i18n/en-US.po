@@ -1,0 +1,20 @@
+msgid "appName"
+msgstr "ZML Image Transfer"
+
+msgid "downloadImage"
+msgstr "Download image"
+
+msgid "downloading"
+msgstr "Downloading…"
+
+msgid "noPhoneFile"
+msgstr "No phone file received yet"
+
+msgid "received"
+msgstr "Received"
+
+msgid "receiveFailed"
+msgstr "Failed to receive phone file"
+
+msgid "phoneFile"
+msgstr "Phone file"

@@ -1,3 +1,35 @@
-
 msgid "appName"
-msgstr "HelloWorld"
+msgstr "ZML BLE Messaging"
+
+msgid "readyToSend"
+msgstr "Ready to send"
+
+msgid "requestPhone"
+msgstr "Request phone"
+
+msgid "notifyPhone"
+msgstr "Notify phone"
+
+msgid "requestingPhone"
+msgstr "Requesting phone…"
+
+msgid "notifyingPhone"
+msgstr "Notifying phone…"
+
+msgid "requestOk"
+msgstr "Request OK"
+
+msgid "requestFailed"
+msgstr "Request failed"
+
+msgid "notifySent"
+msgstr "Notify sent"
+
+msgid "notifyFailed"
+msgstr "Notify failed"
+
+msgid "requestFromPhone"
+msgstr "Request from phone"
+
+msgid "notifyFromPhone"
+msgstr "Notify from phone"

@@ -1,12 +1,35 @@
-
 msgid "appName"
-msgstr "你好世界"
+msgstr "ZML 通信测试"
 
 msgid "httpRequest"
-msgstr "测试 httpRequest"
+msgstr "HTTP 代理"
 
 msgid "bleRequest"
-msgstr "测试 bleRequest"
+msgstr "BLE 请求"
 
 msgid "fileTransfer"
-msgstr "测试 fileTransfer"
+msgstr "文件传输"
+
+msgid "readyToSend"
+msgstr "准备发送"
+
+msgid "readyToTransfer"
+msgstr "准备传输"
+
+msgid "sendRequest"
+msgstr "发送请求"
+
+msgid "bleRequestTitle"
+msgstr "BLE 请求"
+
+msgid "httpProxyTitle"
+msgstr "HTTP 代理"
+
+msgid "fileTransferTitle"
+msgstr "文件传输"
+
+msgid "sendFile"
+msgstr "发送文件"
+
+msgid "cancel"
+msgstr "取消"

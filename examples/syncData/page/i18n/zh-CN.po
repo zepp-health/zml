@@ -1,3 +1,8 @@
-
 msgid "appName"
-msgstr "同步数据"
+msgstr "ZML 健康数据同步"
+
+msgid "heartRate"
+msgstr "心率"
+
+msgid "location"
+msgstr "定位"

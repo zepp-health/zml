@@ -1,0 +1,17 @@
+msgid "appName"
+msgstr "ZML 支付测试"
+
+msgid "premiumUnlocked"
+msgstr "高级版已解锁"
+
+msgid "buyOrRestore"
+msgstr "购买或恢复"
+
+msgid "setAppId"
+msgstr "在 shared/kpay-config.js 中设置 KiezelPay app ID"
+
+msgid "gettingCode"
+msgstr "正在获取支付码…"
+
+msgid "codeFailed"
+msgstr "无法获取支付码"

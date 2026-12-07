@@ -1,3 +1,8 @@
-
 msgid "appName"
-msgstr "HelloWorld"
+msgstr "ZML HTTP Proxy"
+
+msgid "readyToSend"
+msgstr "Ready to send"
+
+msgid "sendRequest"
+msgstr "Send request"

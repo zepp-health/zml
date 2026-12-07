@@ -1,3 +1,35 @@
-
 msgid "appName"
-msgstr "你好世界"
+msgstr "ZML 蓝牙消息"
+
+msgid "readyToSend"
+msgstr "准备发送"
+
+msgid "requestPhone"
+msgstr "请求手机"
+
+msgid "notifyPhone"
+msgstr "通知手机"
+
+msgid "requestingPhone"
+msgstr "正在请求手机…"
+
+msgid "notifyingPhone"
+msgstr "正在通知手机…"
+
+msgid "requestOk"
+msgstr "请求成功"
+
+msgid "requestFailed"
+msgstr "请求失败"
+
+msgid "notifySent"
+msgstr "通知已发送"
+
+msgid "notifyFailed"
+msgstr "通知失败"
+
+msgid "requestFromPhone"
+msgstr "手机请求"
+
+msgid "notifyFromPhone"
+msgstr "手机通知"

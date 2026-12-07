@@ -1,12 +1,35 @@
-
 msgid "appName"
-msgstr "HelloWorld"
+msgstr "ZML Connectivity Demo"
 
 msgid "httpRequest"
-msgstr "test httpRequest"
+msgstr "HTTP proxy"
 
 msgid "bleRequest"
-msgstr "test bleRequest"
+msgstr "BLE request"
 
 msgid "fileTransfer"
-msgstr "test fileTransfer"
+msgstr "File transfer"
+
+msgid "readyToSend"
+msgstr "Ready to send"
+
+msgid "readyToTransfer"
+msgstr "Ready to transfer"
+
+msgid "sendRequest"
+msgstr "Send request"
+
+msgid "bleRequestTitle"
+msgstr "BLE Request"
+
+msgid "httpProxyTitle"
+msgstr "HTTP Proxy"
+
+msgid "fileTransferTitle"
+msgstr "File Transfer"
+
+msgid "sendFile"
+msgstr "Send file"
+
+msgid "cancel"
+msgstr "Cancel"

@@ -1,0 +1,17 @@
+msgid "appName"
+msgstr "ZML KPay Demo"
+
+msgid "premiumUnlocked"
+msgstr "Premium unlocked"
+
+msgid "buyOrRestore"
+msgstr "Buy or restore"
+
+msgid "setAppId"
+msgstr "Set your KiezelPay app ID in shared/kpay-config.js"
+
+msgid "gettingCode"
+msgstr "Getting code…"
+
+msgid "codeFailed"
+msgstr "Could not get a payment code"

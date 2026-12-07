@@ -1,0 +1,20 @@
+msgid "appName"
+msgstr "ZML 图片传输"
+
+msgid "downloadImage"
+msgstr "下载图片"
+
+msgid "downloading"
+msgstr "下载中…"
+
+msgid "noPhoneFile"
+msgstr "尚未收到手机文件"
+
+msgid "received"
+msgstr "已收到"
+
+msgid "receiveFailed"
+msgstr "手机文件接收失败"
+
+msgid "phoneFile"
+msgstr "手机文件"
