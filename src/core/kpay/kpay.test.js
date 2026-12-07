@@ -380,3 +380,45 @@ test('invalid merchant responses retry without granting a license', async (t) =>
   assert.equal(fetch.mock.callCount(), 4)
   assert.equal(getKPay().isLicensed(), true)
 })
+
+test('a purchase waiting for the code reports merchant failure and can be retried', async (t) => {
+  const responses = [
+    { status: 503 },
+    { body: { status: 'unlicensed', paymentCode: '002345' } },
+  ]
+  const fetch = t.mock.fn(async () => responses.shift())
+  const env = fixture(t, { id: 7 }, fetch)
+  await flush()
+  const pay = getKPay()
+  await assert.rejects(pay.startPurchase({ waitForCode: true }), {
+    message: 'Payment service returned HTTP 503',
+  })
+  assert.deepEqual(env.routes, [])
+  t.mock.timers.tick(30000)
+  await flush()
+  assert.equal(fetch.mock.callCount(), 1)
+  await pay.startPurchase({ waitForCode: true })
+  assert.deepEqual(env.routes, ['page/pay'])
+  assert.equal(env.watch.getItem('zml.kpay.7.live.code'), '002345')
+})
+
+test('a timed-out purchase does not open the dialog when its response arrives late', async (t) => {
+  let resolveStatus
+  const env = fixture(t, { id: 8 }, () =>
+    new Promise((resolve) => {
+      resolveStatus = resolve
+    }),
+  )
+  await flush()
+  const result = assert.rejects(
+    getKPay().startPurchase({ waitForCode: true }),
+    { message: 'Payment code timed out' },
+  )
+  await flush()
+  assert.equal(typeof resolveStatus, 'function')
+  t.mock.timers.tick(20000)
+  await result
+  resolveStatus({ body: { status: 'unlicensed', paymentCode: '002345' } })
+  await flush()
+  assert.deepEqual(env.routes, [])
+})

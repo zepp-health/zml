@@ -2,6 +2,7 @@ import { MODEL, PURCHASE, PING, STATUS, storageKey } from './protocol.js'
 
 const sessions = new WeakMap()
 const retryMs = 30000
+const codeWaitMs = 20000
 const day = 86400000
 
 function accountToken(storage) {
@@ -41,7 +42,18 @@ function session(messaging, config, key) {
   let timer,
     waiting = false,
     busy = false,
-    purchasing = false
+    purchasing = false,
+    purchase
+
+  function finishPurchase(pending, error) {
+    if (!pending || pending !== purchase) return
+    purchase = undefined
+    clearTimeout(pending.timer)
+    if (error) purchasing = false
+    Promise.resolve()
+      .then(() => pending.reply(error, !error))
+      .catch(() => {}) // A disconnected watch will time out its own request.
+  }
 
   function schedule(ms) {
     clearTimeout(timer)
@@ -59,9 +71,14 @@ function session(messaging, config, key) {
       cache.validUntil > Date.now()
     ) {
       purchasing = false
-      send(STATUS, { status: 'licensed' }).catch(() => {
-        if (owners.size) schedule(retryMs)
-      })
+      const pending = purchase
+      send(STATUS, { status: 'licensed' }).then(
+        () => finishPurchase(pending),
+        (error) => {
+          finishPurchase(pending, error)
+          if (owners.size) schedule(retryMs)
+        },
+      )
       return
     }
     if (
@@ -86,6 +103,7 @@ function session(messaging, config, key) {
   }
   async function refresh() {
     const manual = purchasing
+    const pending = manual ? purchase : undefined
     const requestedModel = model
     const params = {
       appid: config.id,
@@ -103,12 +121,13 @@ function session(messaging, config, key) {
       .join('&')
     busy = true
     let delay = retryMs
+    let failure = new Error('Payment code unavailable')
     try {
       const response = await host().fetch({
         url: 'https://api.kiezelpay.com/api/v3/status?' + query,
         method: 'GET',
       })
-      if (!owners.size) return
+      if (!owners.size || (pending && pending !== purchase)) return
       if (model !== requestedModel) {
         delay = 0
         return
@@ -116,8 +135,10 @@ function session(messaging, config, key) {
       if (
         response.status != null &&
         (response.status < 200 || response.status >= 300)
-      )
+      ) {
+        failure = new Error('Payment service returned HTTP ' + response.status)
         return
+      }
       const data =
         typeof response.body === 'string'
           ? JSON.parse(response.body)
@@ -125,6 +146,11 @@ function session(messaging, config, key) {
       if (typeof data?.status !== 'string' || !data.status) return
       const licensed = data.status === 'licensed'
       const trial = data.status === 'trial'
+      if (
+        pending &&
+        !licensed &&
+        (trial || !String(data.paymentCode ?? '').trim())
+      ) return
       if (
         !licensed &&
         !trial &&
@@ -150,6 +176,7 @@ function session(messaging, config, key) {
         status: data.status,
         paymentCode: licensed || trial ? '' : String(data.paymentCode),
       })
+      failure = null
       if (licensed) {
         purchasing = false
         delay = null
@@ -163,13 +190,20 @@ function session(messaging, config, key) {
       // Network errors leave the last verified status intact.
     } finally {
       busy = false
-      if (owners.size && delay !== null)
-        schedule(!manual && purchasing ? 0 : delay)
+      finishPurchase(pending, failure)
+      if (owners.size && delay !== null) {
+        const newPurchase = purchase && purchase !== pending
+        schedule(newPurchase || (!manual && purchasing) ? 0 : delay)
+      }
     }
   }
   function handle(req, reply) {
     if (req.scope !== key)
       return reply(new Error('kpay app ID or mode differs between hosts'))
+    const waitForCode =
+      req.method === PURCHASE && req.params?.waitForCode === true
+    if (waitForCode && purchase)
+      return reply(new Error('Already waiting for a payment code'))
     const value = req.params?.deviceModel
     if (
       req.method === MODEL ||
@@ -181,7 +215,16 @@ function session(messaging, config, key) {
       storage.setItem('KPAY_DEVICEMODEL', model)
     }
     if (req.method === PURCHASE) purchasing = true
-    reply(null, true)
+    if (waitForCode) {
+      const pending = { reply }
+      purchase = pending
+      pending.timer = setTimeout(() => {
+        waiting = false
+        finishPurchase(pending, new Error('Payment code timed out'))
+      }, codeWaitMs)
+    } else {
+      reply(null, true)
+    }
     if (req.method === PING) {
       if (waiting && !busy) {
         waiting = false
@@ -203,6 +246,7 @@ function session(messaging, config, key) {
     },
     stop() {
       clearTimeout(timer)
+      finishPurchase(purchase, new Error('Payment service stopped'))
       for (const release of releases) release()
     },
   }

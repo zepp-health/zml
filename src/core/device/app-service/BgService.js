@@ -105,7 +105,7 @@ class BackgroundService {
       if (task && !owner._waiting.delete(task)) return next()
       const finish = (info) => {
         try {
-          if (this.BgService) cb?.(info)
+          if (this.BgService && cb) cb(info)
         } finally {
           next()
         }
@@ -135,8 +135,8 @@ class BackgroundService {
       finished = true
       if (info?.error) return cb(info)
       if (!info?.result) {
-        if (this.BgService)
-          showToast?.({
+        if (this.BgService && showToast)
+          showToast({
             content:
               action === 'stop'
                 ? `stop service[${this.url}] error`
@@ -144,8 +144,8 @@ class BackgroundService {
           })
         return cb({ error: new Error(info?.file ?? this.url) })
       }
-      if (action === 'start' && this.BgService)
-        showToast?.({ content: 'start service success' })
+      if (action === 'start' && this.BgService && showToast)
+        showToast({ content: 'start service success' })
       cb(info)
     }
     const method = action === 'stop' ? 'stop' : 'start'

@@ -32,16 +32,17 @@ export class Permission {
     try {
       status = Permission.status(permissions)
     } catch (error) {
-      cb?.({ error })
+      // Zeus preview's QJSC fails on some minified optional calls.
+      if (cb) cb({ error })
       return
     }
     if (status === 2) {
-      cb?.({ code: 2 })
+      if (cb) cb({ code: 2 })
       return
     }
     if (status !== 0) {
-      showToast?.({ content: 'permission: query error' })
-      cb?.({ error: new Error('Unknown permission') })
+      if (showToast) showToast({ content: 'permission: query error' })
+      if (cb) cb({ error: new Error('Unknown permission') })
       return
     }
 
@@ -60,14 +61,15 @@ export class Permission {
       if (prompts.get(key) !== listeners) return
       prompts.delete(key)
       if (!listeners.size) return
-      showToast?.({
-        content:
-          code === 2
-            ? 'permission: granted'
-            : code === 0
-              ? 'permission: canceled'
-              : 'permission: request error',
-      })
+      if (showToast)
+        showToast({
+          content:
+            code === 2
+              ? 'permission: granted'
+              : code === 0
+                ? 'permission: canceled'
+                : 'permission: request error',
+        })
       const result =
         code === 2
           ? { code }

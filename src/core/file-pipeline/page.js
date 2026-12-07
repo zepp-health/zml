@@ -37,7 +37,8 @@ export function pagePlugin() {
         const finish = (error, path) => {
           if (!pending.delete(id)) return
           clearTimeout(timer)
-          detach?.()
+          // Device QJSC fails when the minifier combines an optional call with this sequence.
+          if (detach) detach()
           if (!pending.size) inbox.offFile(receive)
           if (error) {
             reject(error)

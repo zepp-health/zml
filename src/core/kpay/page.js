@@ -68,7 +68,8 @@ export function pagePlugin(options) {
       render()
     },
     onDestroy() {
-      detach?.()
+      // Device QJSC fails when the minifier combines an optional call with this sequence.
+      if (detach) detach()
       clearTimeout(closeTimer)
       label = null
       gesture?.offGesture()

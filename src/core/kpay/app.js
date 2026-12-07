@@ -28,12 +28,14 @@ export function appPlugin(_, config) {
       })
       api = {
         isLicensed: () => read().status === 'licensed',
-        startPurchase: async () => {
+        startPurchase: async ({ waitForCode = false } = {}) => {
           if (!active) throw new Error('kpay App destroyed')
           await this.request({
             method: PURCHASE,
             scope: key,
-            params: { deviceModel: model },
+            params: waitForCode
+              ? { deviceModel: model, waitForCode }
+              : { deviceModel: model },
           })
         },
         attachDialog(listener) {

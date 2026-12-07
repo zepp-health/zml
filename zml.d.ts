@@ -404,7 +404,8 @@ interface ZmlKPayConfig {
 }
 interface ZmlKPay {
   isLicensed(): boolean
-  startPurchase(): Promise<void>
+  /** By default resolves on acceptance. waitForCode waits for the code or a confirmed license. */
+  startPurchase(options?: { waitForCode?: boolean }): Promise<void>
 }
 
 declare module '@zeppos/zml/kpay/app' {
