@@ -11,7 +11,8 @@ description: >-
 
 Check the app's resolved ZML version, the installed package's exports and `zml.d.ts`,
 and `runtime.apiVersion` and module paths in `app.json`. Use these standard entries
-for API_LEVEL 3.0+. Check the installed per-level exports for older targets.
+for API_LEVEL 3.0+ (ZML 0.0.28 requires 3.6+). For older targets, check which
+versioned plugins the installed package provides.
 
 | Host | Import from `@zeppos/zml/` | Registration |
 | --- | --- | --- |
@@ -39,7 +40,8 @@ that message in `onRequest` or `onCall`.
 ## Feature entry points
 
 - **Download.** Register `pagePlugin` from `@zeppos/zml/file-pipeline/page` on the watch
-  page and `sidePlugin` from `@zeppos/zml/file-pipeline/side` on the companion.
+  page with `BasePage.use(pagePlugin)` before `Page(BasePage(options))`. Register
+  `sidePlugin` from `@zeppos/zml/file-pipeline/side` on the companion.
   `downloadFile(url, { convertImage: true })` converts an image for display. Omit the
   option for original bytes. Success returns the matching watch file's path after
   `transferred`. Delete files the caller owns after use.
@@ -57,9 +59,20 @@ that message in `onRequest` or `onCall`.
   merchant ID and test mode across hosts, then recheck `isLicensed()` on page resume.
   [Example](./examples/kpay).
 
+The examples use `link:../..` to build against this repository. In a separate app,
+install the intended ZML version and copy any helpers imported from `examples/shared`.
+
 ## Lifecycle and verification
 
-Register optional plugins with `Base.use(factory, ...args)` before creating the host.
+`Base.use(factory, ...args)` registers the plugin on that host and returns the same
+host function for chaining. Keep the usual two steps: call `BasePage.use(pagePlugin)`,
+then call `Page(BasePage(options))`. Each subsequent `BasePage(options)` installs
+the registered plugins on its page configuration.
+
+When changing plugin typings, type-check an existing caller that ignores the return
+from `use()` and run its registration and construction path. TypeScript cannot infer
+which plugins another module has already registered.
+
 Keep resources per instance. Remove task listeners with `off` using the original
 callback, clear timers in `onDestroy` and guard late results before updating UI.
 Build for the app's target and verify the paths you changed on the watch and phone,
