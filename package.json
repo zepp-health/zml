@@ -60,14 +60,14 @@
   "author": "huangtao1@zepp.com",
   "license": "Apache-2.0",
   "devDependencies": {
-    "@rollup/plugin-alias": "^5.1.1",
-    "@rollup/plugin-commonjs": "^28.0.2",
-    "@rollup/plugin-node-resolve": "^16.0.0",
-    "@rollup/plugin-replace": "^6.0.2",
-    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-alias": "^6.1.0",
+    "@rollup/plugin-commonjs": "^29.1.0",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-replace": "^6.0.3",
+    "@rollup/plugin-terser": "^1.1.0",
     "es6-promise": "^4.2.8",
-    "prettier": "^3.4.2",
-    "rollup": "^4.34.4",
-    "vitepress": "^1.6.3"
+    "prettier": "^3.10.2",
+    "rollup": "^4.70.0",
+    "vitepress": "^1.6.4"
   }
 }
