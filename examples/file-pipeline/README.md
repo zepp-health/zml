@@ -1,13 +1,17 @@
-# File pipeline
+# ZML 图片传输
 
-在手表打开 **File pipeline → Download image**。伴生服务下载 Zepp 的 PNG 标志，将其转换为手表支持的格式，再通过蓝牙发送。图片收到后显示在按钮上方。再次下载会替换旧图片，退出会删除示例保存的预览文件。
+在手表打开 **ZML 图片传输 → Download image**。伴生服务下载 Zepp 的 PNG 标志，将其转换为手表支持的格式，再通过蓝牙发送。图片收到后显示在按钮上方。再次下载会替换旧图片，退出会删除示例保存的预览文件。
+
+要发送手机上的文件，先在手表打开 **ZML 图片传输**，再从手机 Zepp App 中该小程序的设置页点 **选择手机文件**。系统文件选择器返回后，伴生服务通过 `onInputFile` 取得临时文件并原样发送。设置页显示发送结果，手表显示收到的文件名。退出手表页面时会删除示例保存的接收副本。
+
+伴生服务已在运行时直接收到文件选择事件。冷启动时由 ZML 在伴生服务初始化后交付同一个回调。
 
 从已准备好构建依赖的仓库根目录执行：
 
 ```sh
-npm run build
+pnpm run build
 cd examples/file-pipeline
-npm install --offline --no-package-lock --install-links=false
+pnpm install
 zeus build -t 'Amazfit Balance'
 ```
 
