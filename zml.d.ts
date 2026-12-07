@@ -24,7 +24,7 @@ interface InstanceMethod {
   error(...args: any[]): void
   sendFile: (path: string, opts?: Record<string, unknown>) => any
   download: (url: string, opts?: Record<string, string>) => any
-  httpRequest: <T>(data: {
+  httpRequest: <T = any>(data: {
     url: string
     method: string
     headers?: Record<string, string>
@@ -34,7 +34,7 @@ interface InstanceMethod {
     status: number
     statusText: string
     headers: Record<string, any>
-    body: any
+    body: T
   }>
 
   fetch: <T>(data: {
