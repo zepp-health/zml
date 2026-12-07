@@ -178,6 +178,8 @@ Page(BasePage({
 }))
 ```
 
+In strict TypeScript, check `if (!this.downloadFile) throw new Error('Missing file-pipeline page plugin')` before calling it. Registration updates the shared `BasePage` registry, which TypeScript cannot track across modules.
+
 Call `loadImage()` from a button and handle its rejection. With `convertImage: true`, the companion downloads the PNG, converts it for the device, then sends the converted file over BLE. For an ordinary file, use `await this.downloadFile(url)` to transfer the original bytes. The promise resolves when the matching watch inbox file reaches `transferred`. Concurrent calls can use the same URL. The default end-to-end timeout is 60,000 ms.
 
 HTTP errors, conversion or transfer failures, timeout, and page destruction reject the promise. The plugin releases listeners and attempts to cancel outstanding native work. A conversion already in progress finishes before the companion removes its temporary files. The caller owns each successfully received watch file and can remove it with `rmSync({ path })` from `@zos/fs` after use. The [runnable example](https://github.com/zepp-health/zml/tree/main/examples/file-pipeline) displays the downloaded image and removes the previous one on replacement.

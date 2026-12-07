@@ -15,4 +15,6 @@ pnpm install
 zeus build -t 'Amazfit Balance'
 ```
 
+将示例迁入独立应用时，把 `package.json` 中的 `link:../..` 换成应用使用的 ZML 版本，并复制 `examples/shared` 中的 `action-ui.js` 和 `screen-on.js`，按目标目录调整页面的导入路径。
+
 在 API_LEVEL 3.0 或更高的手表上运行，并保持 Zepp 手机客户端联网、连接手表。普通文件使用 `this.downloadFile(url)`；图片使用 `this.downloadFile(url, { convertImage: true })`。两种调用都返回手表上的文件路径。

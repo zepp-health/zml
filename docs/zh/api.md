@@ -178,6 +178,8 @@ Page(BasePage({
 }))
 ```
 
+严格模式 TypeScript 将 `this.downloadFile` 视为可选方法。调用前可以用 `if (!this.downloadFile) throw new Error('Missing file-pipeline page plugin')` 检查。插件注册更新的是共享的 `BasePage` 注册表，TypeScript 无法跨模块追踪其状态。
+
 在按钮回调中调用 `loadImage()` 并处理异常。`convertImage: true` 适用于 PNG，手机先下载原图，转换成手表支持的格式，再通过蓝牙发送。普通文件直接调用 `await this.downloadFile(url)`，按原始内容传输。匹配的收件箱文件进入 `transferred` 状态后，Promise 返回手表本地路径。同一个 URL 可以并发下载。整个流程默认超时 60,000 毫秒。
 
 HTTP 错误、转换或传输失败、超时和页面销毁都会拒绝 Promise。插件释放监听器，并尝试取消仍在执行的原生任务。已开始的图片转换会在结束后清理手机端临时文件。成功接收的手表文件由调用方管理，用完可调用 `@zos/fs` 的 `rmSync({ path })` 删除。[完整示例](https://github.com/zepp-health/zml/tree/main/examples/file-pipeline)演示了显示图片、替换旧图片及退出时的清理。
