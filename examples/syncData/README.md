@@ -1,3 +1,5 @@
-This project includes the function of simply synchronizing data, with a synchronized heart rate and a synchronized position change.
+# ZML Health Sync
 
-You need to modify the URL of the server inside so that the data can be sent to your own server.
+Set the base URL of your own server in [const.js](page/common/home/const.js). The example sends heart-rate readings to `/hr` and valid position updates to `/pos`. The URL is blank by default.
+
+Open either screen and press **sync data** to begin measuring and uploading. Leaving the screen stops measurement.
