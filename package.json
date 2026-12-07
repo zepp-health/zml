@@ -52,7 +52,8 @@
     "build": "NODE_ENV=production rollup -c rollup.config.mjs",
     "build:debug": "rollup -c rollup.config.mjs",
     "format": "prettier src -write",
-    "test": "node --import ./env/zeppos-env.js --test",
+    "test": "node --import ./env/zeppos-env.js --test \"src/**/*.test.js\" \"test/*.test.js\"",
+    "test:types": "tsc --strict --noEmit --target es2022 --module nodenext --moduleResolution nodenext test/api.types.mts test/file-pipeline.types.mts",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs"
@@ -72,6 +73,7 @@
     "es6-promise": "^4.2.8",
     "prettier": "^3.10.2",
     "rollup": "^4.70.0",
+    "typescript": "^7.0.2",
     "vitepress": "2.0.0-alpha.21"
   }
 }
