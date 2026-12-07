@@ -1,0 +1,42 @@
+msgid "appName"
+msgstr "ZML Background Service"
+
+msgid "chooseAction"
+msgstr "Choose an action"
+
+msgid "running"
+msgstr "Running"
+
+msgid "stopped"
+msgstr "Stopped"
+
+msgid "pageTick"
+msgstr "Page tick"
+
+msgid "start"
+msgstr "Start"
+
+msgid "postEvent"
+msgstr "Post event"
+
+msgid "message"
+msgstr "Message"
+
+msgid "stop"
+msgstr "Stop"
+
+msgid "commandPending"
+msgstr "Command pending"
+
+msgid "commandComplete"
+msgstr "Command complete"
+
+msgid "stopComplete"
+msgstr "Stop complete"
+
+msgid "startFirst"
+msgstr "Start the service first"
+
+msgid "waitingReply"
+msgstr "Waiting for reply"
+

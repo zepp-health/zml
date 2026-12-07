@@ -1,0 +1,31 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1000846,
+    "appName": "ZML Background Service",
+    "appType": "app",
+    "version": { "code": 1, "name": "1.0.0" },
+    "icon": "icon.png",
+    "vender": "zepp",
+    "description": "Start a watch service, send events and messages, and stop it"
+  },
+  "permissions": ["data:os.device.info", "device:os.bg_service"],
+  "runtime": {
+    "apiVersion": { "compatible": "3.0", "target": "3.0", "minVersion": "3.0" }
+  },
+  "targets": {
+    "common": {
+      "module": {
+        "page": { "pages": ["page/home"] },
+        "app-service": { "services": ["app-service/demo"] }
+      },
+      "platforms": [{ "st": "r" }, { "st": "s" }, { "st": "b" }],
+      "designWidth": 480
+    }
+  },
+  "defaultLanguage": "en-US",
+  "i18n": {
+    "en-US": { "appName": "ZML Background Service" },
+    "zh-CN": { "appName": "ZML 后台服务测试" }
+  }
+}

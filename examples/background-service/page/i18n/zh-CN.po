@@ -1,0 +1,42 @@
+msgid "appName"
+msgstr "ZML 后台服务测试"
+
+msgid "chooseAction"
+msgstr "选择一个操作"
+
+msgid "running"
+msgstr "运行中"
+
+msgid "stopped"
+msgstr "已停止"
+
+msgid "pageTick"
+msgstr "页面计时"
+
+msgid "start"
+msgstr "启动"
+
+msgid "postEvent"
+msgstr "发送事件"
+
+msgid "message"
+msgstr "消息"
+
+msgid "stop"
+msgstr "停止"
+
+msgid "commandPending"
+msgstr "操作中"
+
+msgid "commandComplete"
+msgstr "操作完成"
+
+msgid "stopComplete"
+msgstr "停止完成"
+
+msgid "startFirst"
+msgstr "请先启动服务"
+
+msgid "waitingReply"
+msgstr "等待回复"
+
