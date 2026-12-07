@@ -6,13 +6,13 @@
 2. 从已准备好构建依赖的 ZML 仓库根目录执行以下命令。示例依赖当前仓库构建的 ZML，付款功能无需另外安装 SDK。
 
    ```sh
-   npm run build
+   pnpm run build
    cd examples/kpay
-   npm install --offline --no-package-lock --install-links=false
+   pnpm install
    zeus build -t 'Amazfit Balance'
    ```
 
-3. 在手表打开 **kpay demo → Buy or restore**，保持手表与 Zepp 手机客户端连接。购买页会显示购买码。首次测试购买时，在手机打开[付款页](https://kzl.io/code)并输入该码。恢复已购时，在[恢复页](https://kzl.io/unlock)输入手表当前显示的码和原购买邮箱。伴生端收到授权确认后，手表返回首页，显示 **Premium unlocked**。
+3. 在手表打开 **ZML 支付测试 → Buy or restore**，保持手表与 Zepp 手机客户端连接。购买页会显示购买码。首次测试购买时，在手机打开[付款页](https://kzl.io/code)并输入该码。恢复已购时，在[恢复页](https://kzl.io/unlock)输入手表当前显示的码和原购买邮箱。伴生端收到授权确认后，手表返回首页，显示 **Premium unlocked**。
 4. 要体验试用，在商户后台配置试用时长，将 `trialEnabled` 改为 `true` 并重新构建。试用期间也可点 **Buy or restore** 提前购买。正式发布前将 `testMode` 改为 `false` 并重新构建，测试购买仅在测试模式生效。
 
 手表 [App 入口](./app.js)注册支付插件，[伴生服务](./app-side/index.js)查询授权。[首页](./page/home.js)发起购买并在返回时读取授权，[购买页](./page/kpay/index.js)由插件管理购买码、恢复地址和关闭时机。

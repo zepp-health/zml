@@ -1,62 +1,61 @@
 import { getDeviceInfo } from '@zos/device'
+import { getText } from '@zos/i18n'
 import { showToast } from '@zos/interaction'
 import ui from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { getKPay } from '@zeppos/zml/kpay/page'
 import { kpayConfig } from '../shared/kpay-config'
+import {
+  actionBounds,
+  actionButton,
+  testStatus,
+  testTitle,
+} from '../../shared/action-ui'
 
 function buttonText() {
-  return getKPay().isLicensed() ? 'Premium unlocked' : 'Buy or restore'
+  return getKPay().isLicensed()
+    ? getText('premiumUnlocked')
+    : getText('buyOrRestore')
 }
 
 Page(
   BasePage({
     build() {
-      const { width, height } = getDeviceInfo()
-      const bounds = {
-        x: Math.round(width * 0.12),
-        w: Math.round(width * 0.76),
-        text_size: Math.round(width / 16),
-        color: 0xffffff,
-      }
+      const screen = getDeviceInfo()
+      testTitle(getText('appName'), screen)
       if (!kpayConfig.id) {
-        ui.createWidget(ui.widget.TEXT, {
-          ...bounds,
-          y: Math.round(height / 4),
-          h: Math.round(height / 2),
-          align_h: ui.align.CENTER_H,
-          align_v: ui.align.CENTER_V,
-          text_style: ui.text_style.WRAP,
-          text: 'Set your KiezelPay app ID in shared/kpay-config.js',
-        })
+        testStatus(screen, 0.28, 0.36, getText('setAppId'))
         return
       }
 
-      const buttonOptions = {
-        ...bounds,
-        y: Math.round(height * 0.4),
-        h: Math.round(height * 0.2),
-        radius: Math.round(width / 12),
-        normal_color: 0x234c70,
-        press_color: 0x356c97,
-        text: buttonText(),
-        click_func: () => {
+      const button = actionButton(
+        actionBounds(screen, 0.49),
+        buttonText(),
+        async () => {
+          if (this.waitingForCode) return
           const pay = getKPay()
           if (pay.isLicensed()) {
-            showToast({ content: 'Premium unlocked' })
+            showToast({ content: getText('premiumUnlocked') })
             return
           }
-          pay.startPurchase().catch(() => {
+          this.waitingForCode = true
+          this.refreshLicense()
+          try {
+            await pay.startPurchase({ waitForCode: true })
+          } catch (error) {
             if (this.refreshLicense)
-              showToast({ content: 'Check phone connection and retry' })
-          })
+              showToast({
+                content: error?.message || getText('codeFailed'),
+              })
+          } finally {
+            this.waitingForCode = false
+            if (this.refreshLicense) this.refreshLicense()
+          }
         },
-      }
-      const button = ui.createWidget(ui.widget.BUTTON, buttonOptions)
+      )
       this.refreshLicense = () =>
         button.setProperty(ui.prop.MORE, {
-          ...buttonOptions,
-          text: buttonText(),
+          text: this.waitingForCode ? getText('gettingCode') : buttonText(),
         })
     },
     onResume() {
