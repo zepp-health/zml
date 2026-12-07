@@ -1,7 +1,5 @@
 # 已知问题
 
-## API_LEVEL 3.0 要求
+## 入口与 API_LEVEL
 
-`zml` 要求 `API_LEVEL>=3.0` 以上，才可以使用全部功能，较低版本的 `API_LEVEL` 会导致部分功能无法使用
-
-最新版本的 `API_LEVEL` 要求为 `3.6`。
+标准入口 `base-app`、`base-page` 和 `base-side` 面向 API_LEVEL 3.0 及以上。ZML 0.0.28 要求 3.6 及以上。适配更低 API_LEVEL 时，请核对已安装版本为该级别提供的插件入口。

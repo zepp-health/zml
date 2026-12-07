@@ -6,11 +6,7 @@ A mini development library for Zepp OS mini programs. Currently integrates netwo
 
 ## API_LEVEL Required
 
-This library requires **API_LEVEL 3.0 or above**.
-
-### Please Notice
-
-ZML`0.0.28` requires **API_LEVEL 3.6 or above**.
+The standard `base-app`, `base-page` and `base-side` entries target API_LEVEL 3.0+. ZML 0.0.28 requires 3.6+. For older targets, check which versioned plugins the installed package provides.
 
 **The watch must initiate the connection.** On first connection and after a disconnect, the watch sends a message to the phone companion service using `this.request()` or `this.call()`. Messages sent by the companion before the connection is established cannot reach the watch.
 

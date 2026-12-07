@@ -1,7 +1,5 @@
 # Known Issues
 
-## API_LEVEL 3.0 Required
+## API_LEVEL by entry point
 
-`zml` requires `API_LEVEL>=3.0` or higher to use all functions. Lower versions of `API_LEVEL` will result in some functions being unavailable.
-
-The latest `API_LEVEL` requirement is `3.6`.
+The standard `base-app`, `base-page` and `base-side` entries target API_LEVEL 3.0+. ZML 0.0.28 requires 3.6+. For older targets, check which versioned plugins the installed package provides.
