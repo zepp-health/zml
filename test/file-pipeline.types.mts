@@ -1,4 +1,4 @@
-// Type-check with: tsc --strict --noEmit --target es2022 --module nodenext test-d/file-pipeline.mts
+// Type-check with: tsc --strict --noEmit --target es2022 --module nodenext test/file-pipeline.types.mts
 import { BasePage } from '@zeppos/zml/base-page'
 import { pagePlugin } from '@zeppos/zml/file-pipeline/page'
 
