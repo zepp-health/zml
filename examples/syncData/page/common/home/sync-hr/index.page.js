@@ -1,51 +1,42 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { layout } from 'zosLoader:./index.[pf].layout.js'
 import { HeartRate } from '@zos/sensor'
-import { url } from '../const'
-
-const heartRate = new HeartRate()
+import { createUpload } from '../upload'
+import { keepScreenOn, restoreScreen } from '../../../../../shared/screen-on'
 
 Page(
   BasePage({
     name: 'sync-data-hr.page',
     state: {},
     build() {
+      keepScreenOn()
       this.log('page build invoked')
       layout.render(this)
     },
 
-    onInit() {
-      const callback = () => {
-        const d = heartRate.getCurrent()
-        this.syncData({
-          hr: d
-        })
+    start() {
+      if (this.stopSync) return
+      const upload = createUpload(this, layout, '/hr')
+      if (!upload) return
+      const heartRate = new HeartRate()
+      const onChange = () => {
+        if (this.stopSync !== stopSync) return
+        const hr = heartRate.getCurrent()
+        if (hr > 0) void upload.send({ hr })
       }
-
-      heartRate.onCurrentChange(callback)
-      this.log('page onInit invoked')
-    },
-
-    syncData(data) {
-      layout.updateTxtUploading()
-
-      this.httpRequest({
-        method: 'post',
-        url: `${url}/hr`,
-        body: data,
-      })
-        .then((result) => {
-          layout.updateTxtSuccess()
-          this.log('result=>%j', result)
-        })
-        .catch((error) => {
-          layout.updateTxtError()
-          this.error('error=>%j', error)
-        })
+      const stopSync = () => {
+        upload.stop()
+        heartRate.offCurrentChange(onChange)
+      }
+      this.stopSync = stopSync
+      heartRate.onCurrentChange(onChange)
     },
 
     onDestroy() {
-      this.log('page onDestroy invoked')
+      restoreScreen()
+      const stop = this.stopSync
+      this.stopSync = null
+      if (stop) stop()
     },
   }),
 )
