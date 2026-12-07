@@ -1,5 +1,6 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { layout } from 'zosLoader:./index.[pf].layout.js'
+import { keepScreenOn, restoreScreen } from '../../../../../shared/screen-on'
 
 
 Page(
@@ -12,6 +13,7 @@ Page(
     },
 
     onInit() {
+      keepScreenOn()
       this.log('page onInit invoked')
     },
 
@@ -33,6 +35,7 @@ Page(
     },
 
     onDestroy() {
+      restoreScreen()
       this.log('page onDestroy invoked')
     },
   }),

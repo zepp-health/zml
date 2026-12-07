@@ -1,84 +1,59 @@
-import {
-  TEXT_STYLE,
-  BTN_STYLE,
-  IMG_STYLE,
-  PROGRESS_STYLE,
-  FILE_NAME_STYLE,
-  PROGRESS_TEXT_STYLE,
-  PROGRESS_GROUP,
-  BTN_STYLE2,
-} from './index.style'
+import { getDeviceInfo } from '@zos/device'
+import { getText } from '@zos/i18n'
 import ui from '@zos/ui'
+import {
+  actionBounds,
+  actionButton,
+  testStatus,
+  testTitle,
+  updateStatus,
+} from '../../../../../shared/action-ui'
 
 export const layout = {
-  refs: {},
   render(vm) {
-    this.refs.txt = ui.createWidget(ui.widget.TEXT, {
-      ...TEXT_STYLE,
-    })
+    const screen = getDeviceInfo()
+    const { width, height } = screen
+    testTitle(getText('fileTransferTitle'), screen)
+    this.status = testStatus(screen, 0.23, 0.1, getText('readyToTransfer'))
 
-    this.refs.btn = ui.createWidget(ui.widget.BUTTON, {
-      ...BTN_STYLE,
-      click_func: () => {
-        vm.fileToSide()
-      },
-    })
-
-    this.refs.btn2 = ui.createWidget(ui.widget.BUTTON, {
-      ...BTN_STYLE2,
-      click_func: () => {
-        vm.cancelFile()
-      },
-    })
-
-    this.refs.progressGroup = ui.createWidget(ui.widget.GROUP, {
-      ...PROGRESS_GROUP,
-    })
-
-    this.refs.fileName = this.refs.progressGroup.createWidget(ui.widget.TEXT, {
-      ...FILE_NAME_STYLE,
-    })
-
-    this.refs.progressTxt = this.refs.progressGroup.createWidget(
-      ui.widget.TEXT,
-      {
-        ...PROGRESS_TEXT_STYLE,
-      },
+    const imageTop = Math.round(height * 0.35)
+    const buttonsTop = Math.round(height * 0.68)
+    const gap = Math.round(height * 0.02)
+    const size = Math.min(
+      Math.round(Math.min(width, height) * 0.34),
+      buttonsTop - imageTop - gap,
     )
-
-    this.refs.progress = this.refs.progressGroup.createWidget(ui.widget.ARC, {
-      ...PROGRESS_STYLE,
+    this.imagePreview = {
+      x: Math.round((width - size) / 2),
+      y: imageTop,
+      w: size,
+      h: size,
+      auto_scale: true,
+    }
+    this.image = ui.createWidget(ui.widget.IMG, {
+      ...this.imagePreview,
+      src: 'image/logo.png',
     })
 
-    this.refs.img = ui.createWidget(ui.widget.IMG, {
-      ...IMG_STYLE,
-    })
+    const row = actionBounds(screen, 0.68)
+    const buttonGap = Math.round(width * 0.025)
+    const half = { ...row, w: Math.floor((row.w - buttonGap) / 2) }
+    actionButton(half, getText('sendFile'), () => vm.fileToSide())
+    actionButton(
+      { ...half, x: half.x + half.w + buttonGap },
+      getText('cancel'),
+      () => vm.cancelFile(),
+      true,
+    )
   },
-  updateTxtSuccess(text) {
-    this.refs.txt.setProperty(ui.prop.MORE, {
-      color: 0x00ff00,
-      text,
-    })
+  updateTxtSuccess(fileName) {
+    updateStatus(this.status, 'Received: ' + fileName, 'success')
   },
   updateImgSrc(src) {
-    this.refs.img.setProperty(ui.prop.MORE, {
-      src: src,
-    })
+    this.image.setProperty(ui.prop.MORE, { ...this.imagePreview, src })
   },
   updateProgress({ fileName, progress }) {
-    this.refs.fileName.setProperty(ui.prop.MORE, {
-      color: 0x00ff00,
-      text: fileName,
-    })
-
-    this.refs.progressTxt.setProperty(ui.prop.MORE, {
-      color: 0x00ff00,
-      text: progress,
-    })
-
-    this.refs.progress.setProperty(ui.prop.MORE, {
-      end_angle: Math.ceil((progress / 100) * 360 - 90),
-      color: 0x34e073,
-    })
+    const amount = Number.isFinite(progress) ? ' · ' + progress + '%' : ''
+    updateStatus(this.status, fileName + amount)
   },
 }

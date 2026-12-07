@@ -8,10 +8,10 @@ export const fetchModule = {
     const result = await this.fetch({
       method: 'get',
       url: 'https://bible-api.com/john%203:17',
-    }).catch((e) => {
-      console.log('test fetch=>', e)
     })
 
+    if (!(result.status >= 200 && result.status < 300))
+      throw new Error('HTTP ' + result.status)
     logger.log('test api', result.body)
     return result.body.text
   },

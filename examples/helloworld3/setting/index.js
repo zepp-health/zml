@@ -1,5 +1,4 @@
 AppSettingsPage({
-  // 测试
   build(props) {
     return Section({}, [
       View(
@@ -12,7 +11,6 @@ AppSettingsPage({
         [
           Button({
             label: 'clear data',
-            // color: 'secondary',
             color: 'default',
             onClick: () => {
               props.settingsStorage.setItem('data:clear', true)
@@ -20,7 +18,6 @@ AppSettingsPage({
           }),
         ],
       ),
-      ////////////////////////////////////////////////////////////////
       View(
         {
           style: {
@@ -42,7 +39,7 @@ AppSettingsPage({
             label: 'start',
             color: 'primary',
             onClick: () => {
-              props.settingsStorage.setItem('downloadFile:start', true)
+              props.settingsStorage.setItem('downloadFile:start', Date.now())
             },
           }),
         ],
@@ -59,12 +56,11 @@ AppSettingsPage({
             label: 'stop',
             color: 'primary',
             onClick: () => {
-              props.settingsStorage.setItem('downloadFile:stop', true)
+              props.settingsStorage.setItem('downloadFile:stop', Date.now())
             },
           }),
         ],
       ),
-      ////////////////////////////////////////////////////////////////
       View(
         {
           style: {
@@ -86,12 +82,11 @@ AppSettingsPage({
             label: 'start',
             color: 'primary',
             onClick: () => {
-              props.settingsStorage.setItem('convertImage:start', true)
+              props.settingsStorage.setItem('convertImage:start', Date.now())
             },
           }),
         ],
       ),
-      ////////////////////////////////////////////////////////////////////////
       View(
         {
           style: {
@@ -113,7 +108,7 @@ AppSettingsPage({
             label: 'start',
             color: 'primary',
             onClick: () => {
-              props.settingsStorage.setItem('sideTransfer:start', true)
+              props.settingsStorage.setItem('sideTransfer:start', Date.now())
             },
           }),
         ],
@@ -130,12 +125,11 @@ AppSettingsPage({
             label: 'stop',
             color: 'primary',
             onClick: () => {
-              props.settingsStorage.setItem('sideTransfer:stop', true)
+              props.settingsStorage.setItem('sideTransfer:stop', Date.now())
             },
           }),
         ],
       ),
-      ////////////////////////////////////////////////////////////////////////
       View(
         {
           style: {
@@ -143,41 +137,10 @@ AppSettingsPage({
             textAlign: 'center',
           },
         },
-        [Text({}, ['transfer file from device to mobile'])],
-      ),
-      View(
-        {
-          style: {
-            marginTop: '10px',
-            textAlign: 'center',
-          },
-        },
         [
-          Button({
-            label: 'start',
-            color: 'primary',
-            onClick: () => {
-              props.settingsStorage.setItem('deviceTransfer:start', true)
-            },
-          }),
-        ],
-      ),
-      View(
-        {
-          style: {
-            marginTop: '10px',
-            textAlign: 'center',
-            marginBottom: '50px',
-          },
-        },
-        [
-          Button({
-            label: 'stop',
-            color: 'primary',
-            onClick: () => {
-              props.settingsStorage.setItem('deviceTransfer:stop', true)
-            },
-          }),
+          Text({}, [
+            'To send a file to the phone, open the file transfer page on the watch and select send file.',
+          ]),
         ],
       ),
     ])

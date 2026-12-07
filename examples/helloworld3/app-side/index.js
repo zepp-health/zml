@@ -5,7 +5,37 @@ import { fetchModule } from './fetch-module'
 import { settingsModule } from './settings-module'
 import { imageConvertModule } from './image-convert-module'
 
-const state = {}
+async function cancelTasks(service, tasks) {
+  await Promise.all(
+    tasks.splice(0).map(async (task) => {
+      try {
+        await task.cancel()
+      } catch (error) {
+        service.error('Task cancellation failed: %s', error.message)
+      }
+    }),
+  )
+}
+
+function replaceTasks(service, key, ...start) {
+  const previous = service[key]
+  const group = { tasks: [] }
+  service[key] = group
+  group.ready = (async () => {
+    if (previous) {
+      await previous.ready
+      await cancelTasks(service, previous.tasks)
+    }
+    if (service[key] !== group) return
+    try {
+      for (const createTask of start) group.tasks.push(createTask.call(service))
+    } catch (error) {
+      service.error('Cannot start task: %s', error.message)
+      await cancelTasks(service, group.tasks)
+    }
+  })()
+  return group.ready
+}
 
 AppSideService(
   BaseSideService({
@@ -21,6 +51,8 @@ AppSideService(
       this.log('app side service invoke onRun')
     },
     onDestroy() {
+      void replaceTasks(this, 'downloadTasks')
+      void replaceTasks(this, 'transferTasks')
       this.log('app side service invoke onDestroy')
     },
     onReceivedFile(file) {
@@ -66,29 +98,20 @@ AppSideService(
           break
         }
         case 'downloadFile:start': {
-          state.task1 = this.testDownloadFile1()
-          state.task2 = this.testDownloadFile2()
-          break
+          return replaceTasks(this, 'downloadTasks', this.testDownloadFile1, this.testDownloadFile2)
         }
         case 'downloadFile:stop': {
-          state.task1.cancel()
-          state.task2.cancel()
-          break
+          return replaceTasks(this, 'downloadTasks')
         }
         case 'convertImage:start': {
-          this.testConvertImage1()
-          this.testConvertImage2()
-          break
+          return Promise.all([this.testConvertImage1(), this.testConvertImage2()])
+            .catch((error) => this.error('Image conversion failed: %s', error.message))
         }
         case 'sideTransfer:start': {
-          state.fileTransferTask1 = this.testTransferFile1()
-          state.fileTransferTask2 = this.testTransferFile2()
-          break
+          return replaceTasks(this, 'transferTasks', this.testTransferFile1, this.testTransferFile2)
         }
         case 'sideTransfer:stop': {
-          state.fileTransferTask1.cancel()
-          state.fileTransferTask2.cancel()
-          break
+          return replaceTasks(this, 'transferTasks')
         }
         default: {
           this.error('not implemented', key, newValue, oldValue)

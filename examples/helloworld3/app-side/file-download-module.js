@@ -5,7 +5,6 @@ export const fileDownloadModule = {
     logger.log('downloadTest run')
   },
   testDownloadFile1() {
-    // data://download/logo.png
     const task = this.download('https://docs.zepp.com/zh-cn/img/logo.png', {
       headers: {},
       timeout: 6000,
@@ -30,7 +29,6 @@ export const fileDownloadModule = {
     return task
   },
   testDownloadFile2() {
-    // data://download/logo2.png
     const task = this.download('https://docs.zepp.com/zh-cn/img/logo.png', {
       headers: {},
       timeout: 6000,

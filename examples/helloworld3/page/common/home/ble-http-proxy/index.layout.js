@@ -1,35 +1,19 @@
-import { TEXT_STYLE, BTN_STYLE } from './index.style'
-import ui from '@zos/ui'
+import { getText } from '@zos/i18n'
+import { actionScreen, updateStatus } from '../../../../../shared/action-ui'
 
 export const layout = {
-  refs: {},
   render(vm) {
-    this.refs.txt = ui.createWidget(ui.widget.TEXT, {
-      ...TEXT_STYLE,
-    })
-
-    this.refs.btn = ui.createWidget(ui.widget.BUTTON, {
-      ...BTN_STYLE,
-      click_func: () => {
-        this.refs.btn.setProperty(ui.prop.MORE, {
-          color: 0xffffff,
-        })
-
-        vm.readAsync()
-      },
-    })
+    this.status = actionScreen(
+      getText('httpProxyTitle'),
+      getText('readyToSend'),
+      getText('sendRequest'),
+      () => vm.readAsync(),
+    )
   },
-
   updateTxtSuccess(text) {
-    this.refs.txt.setProperty(ui.prop.MORE, {
-      color: 0x00ff00,
-      text,
-    })
+    updateStatus(this.status, text, 'success')
   },
   updateTxtError(message) {
-    this.refs.txt.setProperty(ui.prop.MORE, {
-      color: 0xff0000,
-      text,
-    })
+    updateStatus(this.status, message, 'error')
   },
 }
