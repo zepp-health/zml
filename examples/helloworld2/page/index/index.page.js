@@ -1,5 +1,7 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { layout } from 'zosLoader:./index.[pf].layout.js'
+import { getText } from '@zos/i18n'
+import { keepScreenOn, restoreScreen } from '../../../shared/screen-on'
 
 Page(
   BasePage({
@@ -10,14 +12,17 @@ Page(
     },
 
     onInit() {
+      keepScreenOn()
       this.log('page onInit invoked')
     },
 
     onDestroy() {
+      restoreScreen()
       this.log('page onDestroy invoked')
     },
 
     getDataFromMobile() {
+      layout.showResult(getText('requestingPhone'))
       return this.request({
         method: 'your.method1',
         params: {
@@ -26,53 +31,53 @@ Page(
         },
       })
         .then((result) => {
-          // receive your data
-          this.log('result=>', JSON.stringify(result))
+          const text = getText('requestOk') + ': ' + JSON.stringify(result)
+          layout.showResult(text, 'success')
+          this.log('result=>', text)
         })
-        .catch((error) => {
-          // receive your error
-          this.error('error=>', error)
-        })
+        .catch((error) => this.reportFailure(getText('requestFailed'), error))
     },
+
     notifyMobile() {
-      this.call({
+      layout.showResult(getText('notifyingPhone'))
+      return this.call({
         method: 'your.method3',
         params: {
           param1: 'param1',
           param2: 'param2',
         },
       })
+        .then(() => {
+          layout.showResult(getText('notifySent'), 'success')
+          this.log('notify sent')
+        })
+        .catch((error) => this.reportFailure(getText('notifyFailed'), error))
     },
 
-    sendCmd(cmd, params = {}) {
-      this.call({
-        method: cmd,
-        params,
-      })
+    reportFailure(prefix, error) {
+      const message = error?.message || String(error)
+      layout.showResult(prefix + ': ' + message, 'error')
+      this.error('BLE message failed: %s', message)
     },
 
     onRequest(req, res) {
-      // need reply
-      // response is node style callback
-      // first param is error
-      // second param is your data
-      this.debug('request req=>', JSON.stringify(req))
-      if (req.method === 'your.method2') {
-        // do something
-        res(null, {
-          test: 1,
-        })
-      } else {
-        res('error happened')
-      }
+      this.log('request from phone=>', JSON.stringify(req))
+      res(null, {
+        test: 1,
+        method: req.method,
+      })
+      layout.showResult(
+        getText('requestFromPhone') + ': ' + (req?.method || 'request'),
+        'success',
+      )
     },
+
     onCall(req) {
-      // no reply
-      this.debug('call req=>', JSON.stringify(req))
-      if (req.method === 'your.method4') {
-        // do something
-        this.log('call req=>', JSON.stringify(req))
-      }
+      this.log('call from phone=>', JSON.stringify(req))
+      layout.showResult(
+        getText('notifyFromPhone') + ': ' + (req?.method || 'call'),
+        'success',
+      )
     },
   }),
 )

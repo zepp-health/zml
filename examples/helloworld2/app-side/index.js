@@ -20,31 +20,33 @@ AppSideService(
         },
       })
         .then((result) => {
-          // receive your data
-          this.log('result=>', result)
+          this.log('request result=>', JSON.stringify(result))
+          return result
         })
         .catch((error) => {
-          // receive your error
-          this.error('error=>', error)
+          this.error('request failed=>', error?.message || String(error))
         })
     },
     notifyDevice() {
-      this.call({
+      return this.call({
         method: 'your.method4',
         params: {
           param1: 'param1',
           param2: 'param2',
         },
       })
+        .then(() => this.log('notify sent'))
+        .catch((error) => this.error('BLE call failed: %s', error.message))
+    },
+    onSettingsChange({ key }) {
+      if (key === 'ble:request') {
+        this.getDataFromDevice()
+      } else if (key === 'ble:notify') {
+        this.notifyDevice()
+      }
     },
     onRequest(req, res) {
-      // request from device
-      // need reply
-      // node style callback
-      // first param is error
-      // second param is your data
       if (req.method === 'your.method1') {
-        // do something
         this.debug('receive request=>', req)
         res(null, {
           test: 'test',
@@ -53,15 +55,9 @@ AppSideService(
         res('error happened')
       }
     },
-
     onCall(req) {
-      // call from device
-      // no reply
       this.debug('receive call=>', req)
-      if (req.method === 'your.method3') {
-        // do something
-        this.debug('receive call=>', req)
-      } else if (req.method === 'mobile.request') {
+      if (req.method === 'mobile.request') {
         this.getDataFromDevice()
       } else if (req.method === 'mobile.call') {
         this.notifyDevice()
