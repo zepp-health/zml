@@ -130,6 +130,8 @@ AppSideService(BaseSideService({
 
 ### 后台服务
 
+[ZML 后台服务测试](https://github.com/zepp-health/zml/tree/main/examples/background-service)演示启动、事件、双向消息和停止，并用 Disposable 释放页面计时器。
+
 App、页面和后台服务分别注册 `@zeppos/zml/3.0/module/app-service/plugin/` 下的 `app`、`page` 和 `app-service` 插件。在页面从 `page` 入口导入 `BgService`，用清单中的路径取得句柄，例如 `const handle = BgService.instance('app-service/main.bg-service')`。
 
 | 调用 | 行为 |
@@ -237,6 +239,8 @@ export async function onBuyPress() {
 ```
 
 在购买按钮事件里调用 `onBuyPress()` 并处理 Promise 拒绝。`startPurchase()` 成功表示伴生服务已接受请求。用户完成付款后，插件收到授权状态并自动关闭购买页。在业务页面的 `onResume` 中再次调用 `isLicensed()` 读取手表保存的最近一次授权结果。试用期间它仍返回 `false`。
+
+如果需要在等待支付码时显示加载状态，调用 `startPurchase({ waitForCode: true })`。它在收到支付码或确认已授权后完成，获取失败或超时会拒绝。
 
 `trialEnabled` 启用商户端配置的试用期。`testMode` 默认是 `false`，示例为联调显式设为 `true`。发布前将两端切回正式模式，测试和正式授权分别缓存。迁移已有应用时，插件复用伴生端保存的 KiezelPay 账户标识，并向商户服务重新核对已有购买。手表和伴生端需要一起接入这些 ZML 入口。
 

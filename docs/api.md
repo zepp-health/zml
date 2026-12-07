@@ -130,6 +130,8 @@ AppSideService(BaseSideService({
 
 ### Background services
 
+The [background service example](https://github.com/zepp-health/zml/tree/main/examples/background-service) starts and stops a watch service, exchanges events and messages, and uses Disposable to release a page timer.
+
 Register the `app`, `page` and `app-service` plugins from `@zeppos/zml/3.0/module/app-service/plugin/` in their respective entries. In the page, import `BgService` from the `page` entry and open the manifest path, for example `const handle = BgService.instance('app-service/main.bg-service')`.
 
 | Call | Behavior |
@@ -237,6 +239,8 @@ export async function onBuyPress() {
 ```
 
 Call `onBuyPress()` from your buy button and handle its Promise rejection. A resolved `startPurchase()` means the companion accepted the request. After KiezelPay confirms payment, the watch updates the license and closes the payment page. Read `isLicensed()` again in the business page’s `onResume` to use the last license status saved on the watch. It returns `false` during a trial.
+
+Use `startPurchase({ waitForCode: true })` to keep a loading indicator visible until the payment code is available or the license is confirmed. This call rejects if the companion cannot fetch the code or times out.
 
 Set `trialEnabled` to enable the trial configured with the merchant. The example enables `testMode` for integration testing. It defaults to `false`. Switch both hosts to production before release. Test and production licenses are cached separately. When migrating an existing app, the companion reuses its KiezelPay account token and revalidates an existing purchase with the merchant service. Migrate the watch and companion to the ZML entries together.
 
