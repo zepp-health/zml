@@ -12,7 +12,19 @@
 
 ZML`0.0.28` 要求 **API_LEVEL 3.6** 以上。
 
+**通信连接必须由手表发起。** 首次连接或断线重连时，手表先用 `this.request()` 或 `this.call()` 向手机伴生服务发送消息。连接建立前，伴生服务发出的消息无法送达手表。
+
 ## 使用
+
+### 给 Agent 的技能指令
+
+复制下面的指令，把方括号里的内容换成你的需求。
+
+```text
+用 @zeppos/zml 为 Zepp OS 小程序实现[功能]。按项目使用的 ZML 版本核对 zml.d.ts，并参考 GitHub 仓库 zepp-health/zml 的 docs/zh/api.md 和 examples/。
+手表端使用 BaseApp 和 BasePage，手机伴生端使用 BaseSideService。HTTP 请求用 this.httpRequest，双端请求应答用 this.request，单向通知用 this.call。需要额外能力时，在对应端用 .use() 注册插件。
+首次连接和断线重连都由手表先发消息，伴生服务收到后再向手表发送请求或通知。
+```
 
 ### httpRequest API
 
@@ -120,6 +132,12 @@ AppSideService(BaseSideService({
 ```
 
 完整参数、回调和资源释放示例见 [API 参考](./docs/zh/api.md)。插件依赖、生命周期和 App Service 权限见[插件指南](./docs/zh/plugin.md)。
+
+内置的 kpay 支付插件仅支持 Zepp OS 小程序，不支持表盘。参见 [kpay 使用说明](./docs/zh/api.md#kpay)和[购买与恢复示例](./examples/kpay)。
+
+[KiezelPay 官网](https://www.kiezelpay.com/) · [官方 Amazfit SDK（npm 包 kpay-amazfit）](https://www.npmjs.com/package/kpay-amazfit)
+
+手表页面可以按需接入[文件下载、转换与传输插件](./docs/zh/api.md#文件下载、转换与传输)。[图片下载示例](./examples/file-pipeline)演示从手机下载 PNG、转换并发送到手表显示。
 
 ### 更复杂的例子
 

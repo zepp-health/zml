@@ -71,7 +71,7 @@ AppSideService(BaseSideService())
 
 ### request APIs
 
-设备端 App、页面和手机伴生服务都可以用以下接口收发消息。
+**先由手表建立连接，再进行双向通信。** 首次连接或断线重连时，可以让手表发送就绪通知，例如 `this.call({ method: 'ready' })`。手机伴生服务在 `onCall` 中收到该通知后，即可向手表发送请求或通知。手表也可以用首个业务请求建立连接，伴生服务在 `onRequest` 中收到请求即可。连接建立前，伴生服务发出的消息无法送达手表。
 
 | 接口 | 用法 |
 | --- | --- |
@@ -146,6 +146,99 @@ App、页面和后台服务分别注册 `@zeppos/zml/3.0/module/app-service/plug
 - 从 `@zeppos/zml/3.0/module/qs/index` 导入 `stringify(obj)` 和 `parse(query)`，用于服务启动参数。前者对键和值做 URL 编码，后者使用设备的查询串解析器。
 
 插件安装顺序、App Service 权限和文件回调归属见[插件系统架构](./plugin.md)。
+
+### 文件下载、转换与传输
+
+API_LEVEL 3.0 及以上的小程序可以从手表页面发起 HTTP(S) 下载，由手机伴生服务处理文件，再取得手表上的本地路径。App 使用标准的 `App(BaseApp())`，伴生服务和需要下载的页面分别注册插件。
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/file-pipeline/side'
+
+BaseSideService.use(sidePlugin)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/home.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/file-pipeline/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({
+  async loadImage() {
+    const path = await this.downloadFile('https://docs.zepp.com/img/logo.png', {
+      convertImage: true, timeout: 60000,
+    })
+    return path // 可直接传给手表 IMG 控件的 src。
+  },
+}))
+```
+
+在按钮回调中调用 `loadImage()` 并处理异常。`convertImage: true` 适用于 PNG，手机先下载原图，转换成手表支持的格式，再通过蓝牙发送。普通文件直接调用 `await this.downloadFile(url)`，按原始内容传输。匹配的收件箱文件进入 `transferred` 状态后，Promise 返回手表本地路径。同一个 URL 可以并发下载。整个流程默认超时 60,000 毫秒。
+
+HTTP 错误、转换或传输失败、超时和页面销毁都会拒绝 Promise。插件释放监听器，并尝试取消仍在执行的原生任务。已开始的图片转换会在结束后清理手机端临时文件。成功接收的手表文件由调用方管理，用完可调用 `@zos/fs` 的 `rmSync({ path })` 删除。[完整示例](https://github.com/zepp-health/zml/tree/main/examples/file-pipeline)演示了显示图片、替换旧图片及退出时的清理。
+
+### kpay
+
+**kpay 仅支持 Zepp OS 小程序，不支持表盘。**
+
+[KiezelPay 官网](https://www.kiezelpay.com/) · [官方 Amazfit SDK（npm 包 kpay-amazfit）](https://www.npmjs.com/package/kpay-amazfit)
+
+[购买与恢复示例](https://github.com/zepp-health/zml/tree/main/examples/kpay)默认使用测试模式。在 `shared/kpay-config.js` 填入商户应用 ID 后重新构建，即可从手表首页发起测试购买。
+
+收费应用可以按需导入 ZML 的三个 kpay 插件入口，无需额外 npm 依赖。手表 App 发起购买，手机伴生服务向 KiezelPay 查询授权，购买页显示付款码和已购恢复入口。请在 KiezelPay 商户后台注册应用，把示例的 `12345` 换成该应用的 KiezelPay ID。两端使用同一份配置。
+
+在 `app.json` 的 `permissions` 中声明 `data:os.device.info`。在对应 target 的 `module.page.pages` 中加入 `page/kpay/index`，并将 `module.app-side.path` 指向 `app-side/index`。
+
+```js
+// shared/kpay-config.js
+export const kpayConfig = { id: 12345, testMode: true, trialEnabled: false }
+```
+
+```js
+// app.js
+import { BaseApp } from '@zeppos/zml/base-app'
+import { appPlugin } from '@zeppos/zml/kpay/app'
+import { kpayConfig } from './shared/kpay-config'
+
+BaseApp.use(appPlugin, { ...kpayConfig, dialogPath: 'page/kpay/index' })
+App(BaseApp())
+```
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/kpay/side'
+import { kpayConfig } from '../shared/kpay-config'
+
+BaseSideService.use(sidePlugin, kpayConfig)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/kpay/index.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/kpay/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({ kpayDialog: true }))
+```
+
+```js
+// page/home.js
+import { getKPay } from '@zeppos/zml/kpay/page'
+
+export async function onBuyPress() {
+  const pay = getKPay()
+  if (!pay.isLicensed()) await pay.startPurchase()
+}
+```
+
+在购买按钮事件里调用 `onBuyPress()` 并处理 Promise 拒绝。`startPurchase()` 成功表示伴生服务已接受请求。用户完成付款后，插件收到授权状态并自动关闭购买页。在业务页面的 `onResume` 中再次调用 `isLicensed()` 读取手表保存的最近一次授权结果。试用期间它仍返回 `false`。
+
+`trialEnabled` 启用商户端配置的试用期。`testMode` 默认是 `false`，示例为联调显式设为 `true`。发布前将两端切回正式模式，测试和正式授权分别缓存。迁移已有应用时，插件复用伴生端保存的 KiezelPay 账户标识，并向商户服务重新核对已有购买。手表和伴生端需要一起接入这些 ZML 入口。
 
 ### 更复杂的例子
 

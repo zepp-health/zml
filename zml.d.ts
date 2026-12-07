@@ -123,6 +123,7 @@ declare module '@zeppos/zml/base-page' {
     TData extends DataOption,
     TCustom extends CustomOption,
   > = OptionalInterface<ILifeCycle> &
+    ZmlFilePipelinePage &
     Omit<InstanceMethod, 'fetch' | 'download'> &
     Data<TData> &
     TCustom
@@ -394,4 +395,38 @@ declare module '@zeppos/zml/3.0/module/messaging/plugin/page' {
 declare module '@zeppos/zml/3.0/module/messaging/plugin/side' {
   export const API_LEVEL: '3.0'
   export const messagingPlugin: ZmlPluginFactory<[]>
+}
+
+interface ZmlKPayConfig {
+  id: number | string
+  trialEnabled?: boolean
+  testMode?: boolean
+}
+interface ZmlKPay {
+  isLicensed(): boolean
+  startPurchase(): Promise<void>
+}
+
+declare module '@zeppos/zml/kpay/app' {
+  export const appPlugin: ZmlPluginFactory<[config: ZmlKPayConfig & { dialogPath: string }]>
+}
+declare module '@zeppos/zml/kpay/page' {
+  export const pagePlugin: ZmlPluginFactory<[]>
+  export function getKPay(): ZmlKPay
+}
+declare module '@zeppos/zml/kpay/side' {
+  export const sidePlugin: ZmlPluginFactory<[config: ZmlKPayConfig]>
+}
+
+interface ZmlFilePipelinePage {
+  /** Available after registering both file-pipeline plugins. Resolves to the received watch path. */
+  downloadFile(url: string, options?: { convertImage?: boolean; timeout?: number }): Promise<string>
+}
+
+declare module '@zeppos/zml/file-pipeline/page' {
+  export const pagePlugin: ZmlPluginFactory<[]>
+}
+
+declare module '@zeppos/zml/file-pipeline/side' {
+  export const sidePlugin: ZmlPluginFactory<[]>
 }

@@ -16,6 +16,7 @@ const HM_RPC = 'hmrpcv1'
 export function wrapperMessage(messageBuilder) {
   const onCalls = new CallbackSet()
   const onRequests = new CallbackSet()
+  let requestMethods
   const onBleChanges = new CallbackSet()
   const initialized = new Set()
   function listenOnce(type, handler) {
@@ -60,6 +61,16 @@ export function wrapperMessage(messageBuilder) {
       onRequests.add(cb)
       return this
     },
+    registerRequestMethod(method, handler) {
+      if (!requestMethods) requestMethods = new Map()
+      if (requestMethods.has(method))
+        throw new Error('Message method already registered: ' + method)
+      const entry = { handler }
+      requestMethods.set(method, entry)
+      return () => {
+        if (requestMethods.get(method) === entry) requestMethods.delete(method)
+      }
+    },
     initOnCall() {
       listenOnce('call', ({ contentType, payload }) => {
         switch (contentType) {
@@ -97,7 +108,7 @@ export function wrapperMessage(messageBuilder) {
         }
 
         DEBUG && logger.debug('request data=>%s', payload)
-        onRequests.runAll(payload, (error, data, opts = {}) => {
+        const reply = (error, data, opts = {}) => {
           if (error) {
             return ctx.response({
               dataType: 'json',
@@ -121,7 +132,10 @@ export function wrapperMessage(messageBuilder) {
             data = { jsonrpc: HM_RPC, result: data }
           }
           return ctx.response({ ...opts, data })
-        })
+        }
+        const method = requestMethods?.get(payload?.method)
+        if (method) method.handler(payload, reply)
+        else onRequests.runAll(payload, reply)
       })
     },
     cancelAllRequest() {
@@ -195,6 +209,7 @@ export function wrapperMessage(messageBuilder) {
       return this
     },
     disConnect() {
+      requestMethods?.clear()
       this.offOnRequest()
       this.offOnCall()
       this.offOnBleChanged()
@@ -214,6 +229,7 @@ export function wrapperMessage(messageBuilder) {
       return this
     },
     stop() {
+      requestMethods?.clear()
       this.offOnRequest()
       this.offOnCall()
       messageBuilder.disConnect(() => {

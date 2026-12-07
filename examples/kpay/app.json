@@ -1,0 +1,28 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1000841,
+    "appName": "kpay demo",
+    "description": "Purchase and restore access with the ZML kpay plugin",
+    "appType": "app",
+    "version": { "code": 1, "name": "1.0.0" },
+    "icon": "icon.png",
+    "vender": "zepp"
+  },
+  "permissions": ["data:os.device.info"],
+  "runtime": {
+    "apiVersion": { "compatible": "3.0", "target": "3.0", "minVersion": "3.0" }
+  },
+  "targets": {
+    "common": {
+      "module": {
+        "page": { "pages": ["page/home", "page/kpay/index"] },
+        "app-side": { "path": "app-side/index" }
+      },
+      "platforms": [{ "st": "r" }, { "st": "s" }, { "st": "b" }],
+      "designWidth": 480
+    }
+  },
+  "defaultLanguage": "en-US",
+  "i18n": { "en-US": { "appName": "kpay demo" } }
+}

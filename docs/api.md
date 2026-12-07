@@ -71,7 +71,7 @@ See [examples/helloworld1](https://github.com/zepp-health/zml/tree/main/examples
 
 ### request APIs
 
-Device apps, pages and phone companion services can use these methods in either direction.
+**The watch must establish the connection before messages can flow in both directions.** On first connection and after a disconnect, the watch can send a ready notification such as `this.call({ method: 'ready' })`. Once the phone companion receives it in `onCall`, it can send requests or notifications to the watch. The watch can also use its first application request to establish the connection. In that case, receipt in the companion’s `onRequest` confirms it is ready. Messages sent by the companion before the connection is established cannot reach the watch.
 
 | API | Behavior |
 | --- | --- |
@@ -146,6 +146,99 @@ Register the `app`, `page` and `app-service` plugins from `@zeppos/zml/3.0/modul
 - Import `stringify(obj)` and `parse(query)` from `@zeppos/zml/3.0/module/qs/index` for service launch parameters. The former URL-encodes the keys and values. The latter uses the device query string parser.
 
 For plugin installation order, App Service permissions and file callback ownership, see [Plugin architecture](./plugin.md).
+
+### File pipeline
+
+On API_LEVEL 3.0 and above, a page can download an HTTP(S) file through its phone companion and receive its path on the watch. Use the standard `App(BaseApp())` entry and register the plugins in the companion and the page that needs the file.
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/file-pipeline/side'
+
+BaseSideService.use(sidePlugin)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/home.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/file-pipeline/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({
+  async loadImage() {
+    const path = await this.downloadFile('https://docs.zepp.com/img/logo.png', {
+      convertImage: true, timeout: 60000,
+    })
+    return path // Pass this watch-local path to an IMG widget.
+  },
+}))
+```
+
+Call `loadImage()` from a button and handle its rejection. With `convertImage: true`, the companion downloads the PNG, converts it for the device, then sends the converted file over BLE. For an ordinary file, use `await this.downloadFile(url)` to transfer the original bytes. The promise resolves when the matching watch inbox file reaches `transferred`. Concurrent calls can use the same URL. The default end-to-end timeout is 60,000 ms.
+
+HTTP errors, conversion or transfer failures, timeout, and page destruction reject the promise. The plugin releases listeners and attempts to cancel outstanding native work. A conversion already in progress finishes before the companion removes its temporary files. The caller owns each successfully received watch file and can remove it with `rmSync({ path })` from `@zos/fs` after use. The [runnable example](https://github.com/zepp-health/zml/tree/main/examples/file-pipeline) displays the downloaded image and removes the previous one on replacement.
+
+### kpay
+
+**kpay supports Zepp OS mini programs only. Watch faces are unsupported.**
+
+[KiezelPay website](https://www.kiezelpay.com/) · [Official Amazfit SDK on npm (kpay-amazfit)](https://www.npmjs.com/package/kpay-amazfit)
+
+The [purchase and restore example](https://github.com/zepp-health/zml/tree/main/examples/kpay) uses test mode by default. Set your merchant app ID in `shared/kpay-config.js` and rebuild to start a test purchase from the watch.
+
+Paid apps can opt into the three kpay entries included in ZML without adding another npm dependency. The watch starts the purchase, the phone companion checks the license with KiezelPay, and the payment page displays the purchase code and recovery address. Register the app with KiezelPay and replace the example `12345` with its KiezelPay app ID. Share the configuration between the watch and companion.
+
+Declare `data:os.device.info` in your `app.json` permissions. Add `page/kpay/index` to the target’s `module.page.pages` and set `module.app-side.path` to `app-side/index`.
+
+```js
+// shared/kpay-config.js
+export const kpayConfig = { id: 12345, testMode: true, trialEnabled: false }
+```
+
+```js
+// app.js
+import { BaseApp } from '@zeppos/zml/base-app'
+import { appPlugin } from '@zeppos/zml/kpay/app'
+import { kpayConfig } from './shared/kpay-config'
+
+BaseApp.use(appPlugin, { ...kpayConfig, dialogPath: 'page/kpay/index' })
+App(BaseApp())
+```
+
+```js
+// app-side/index.js
+import { BaseSideService } from '@zeppos/zml/base-side'
+import { sidePlugin } from '@zeppos/zml/kpay/side'
+import { kpayConfig } from '../shared/kpay-config'
+
+BaseSideService.use(sidePlugin, kpayConfig)
+AppSideService(BaseSideService())
+```
+
+```js
+// page/kpay/index.js
+import { BasePage } from '@zeppos/zml/base-page'
+import { pagePlugin } from '@zeppos/zml/kpay/page'
+
+BasePage.use(pagePlugin)
+Page(BasePage({ kpayDialog: true }))
+```
+
+```js
+// page/home.js
+import { getKPay } from '@zeppos/zml/kpay/page'
+
+export async function onBuyPress() {
+  const pay = getKPay()
+  if (!pay.isLicensed()) await pay.startPurchase()
+}
+```
+
+Call `onBuyPress()` from your buy button and handle its Promise rejection. A resolved `startPurchase()` means the companion accepted the request. After KiezelPay confirms payment, the watch updates the license and closes the payment page. Read `isLicensed()` again in the business page’s `onResume` to use the last license status saved on the watch. It returns `false` during a trial.
+
+Set `trialEnabled` to enable the trial configured with the merchant. The example enables `testMode` for integration testing. It defaults to `false`. Switch both hosts to production before release. Test and production licenses are cached separately. When migrating an existing app, the companion reuses its KiezelPay account token and revalidates an existing purchase with the merchant service. Migrate the watch and companion to the ZML entries together.
 
 ### More complex example
 
