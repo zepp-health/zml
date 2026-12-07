@@ -19,6 +19,7 @@ export default defineConfig({
         nav: [
           { text: 'Home', link: '/zh' },
           { text: 'Docs', link: './getting-started' },
+          { text: 'Skill', link: '/zh/skill' },
           {
             text: '0.x',
             items: [
@@ -32,7 +33,8 @@ export default defineConfig({
             items: [
               { text: '开始', link: './getting-started' },
               { text: 'API 参考', link: './api' },
-              { text: '插件系统架构', link: '/zh/plugin' }
+              { text: '插件系统架构', link: '/zh/plugin' },
+              { text: 'AI Agent 技能', link: '/zh/skill' }
             ]
           },
           {
@@ -56,6 +58,7 @@ export default defineConfig({
     nav: [
       { text: 'Home', link: '/' },
       { text: 'Docs', link: '/getting-started' },
+      { text: 'Skill', link: '/skill' },
       {
         text: '0.x',
         items: [
@@ -77,7 +80,8 @@ export default defineConfig({
         items: [
           { text: 'Getting Started', link: '/getting-started' },
           { text: 'API Reference', link: '/api' },
-          { text: 'Plugin architecture', link: '/plugin' }
+          { text: 'Plugin architecture', link: '/plugin' },
+          { text: 'Skill for AI agents', link: '/skill' }
         ]
       },
       {
