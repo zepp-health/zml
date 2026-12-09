@@ -22,6 +22,7 @@ Page(
         url: 'https://bible-api.com/john%203:16',
       })
         .then((result) => {
+          if (!this.active) return
           if (!(result.status >= 200 && result.status < 300))
             throw new Error('HTTP ' + result.status)
           let body = result.body
@@ -38,6 +39,7 @@ Page(
           this.log('result=>%j', result)
         })
         .catch((error) => {
+          if (!this.active) return
           const message = error?.message || String(error)
           layout.updateTxtError(message)
           this.error('HTTP request failed: %s', message)

@@ -100,7 +100,7 @@ export class BackgroundService {
 
   start(params: Record<string, unknown> = {}, cb?: CommandCallback): void {
     if (!this.BgService) {
-      cb?.({ error: new Error('Service handle released') })
+      if (cb) cb({ error: new Error('Service handle released') })
       return
     }
     const tracked = this._track(cb)
@@ -125,7 +125,7 @@ export class BackgroundService {
 
   stop(params: Record<string, unknown> = {}, cb?: CommandCallback): void {
     if (!this.BgService) {
-      cb?.({ error: new Error('Service handle released') })
+      if (cb) cb({ error: new Error('Service handle released') })
       return
     }
     for (const task of Array.from(this.BgService._waiting)) {

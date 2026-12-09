@@ -107,14 +107,15 @@ Page(
     },
     runCommand(command, params) {
       if (this.pending) return
+      const pending = getText('commandPending')
       this.pending = true
-      this.result = getText('commandPending')
+      this.result = pending
       this.renderStatus()
       this.service[command](params, ({ error }) => {
         this.pending = false
         if (error) this.result = error.message
         else if (command === 'stop') this.result = getText('stopComplete')
-        else this.result = getText('commandComplete')
+        else if (this.result === pending) this.result = getText('commandComplete')
         this.renderStatus()
       })
     },
