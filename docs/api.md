@@ -194,7 +194,7 @@ The [purchase and restore example](https://github.com/zepp-health/zml/tree/main/
 
 Paid apps can opt into the three kpay entries included in ZML without adding another npm dependency. The watch starts the purchase, the phone companion checks the license with KiezelPay, and the payment page displays the purchase code and recovery address. Register the app with KiezelPay and replace the example `12345` with its KiezelPay app ID. Share the configuration between the watch and companion.
 
-Declare `data:os.device.info` in your `app.json` permissions. Add `page/kpay/index` to the target’s `module.page.pages` and set `module.app-side.path` to `app-side/index`.
+Declare `data:os.device.info` and `device:os.local_storage` in your `app.json` permissions. The KPay plugin uses local storage for the watch’s license status and payment code. Add `page/kpay/index` to the target’s `module.page.pages` and set `module.app-side.path` to `app-side/index`.
 
 ```js
 // shared/kpay-config.js

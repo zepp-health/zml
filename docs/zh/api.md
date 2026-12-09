@@ -194,7 +194,7 @@ HTTP 错误、转换或传输失败、超时和页面销毁都会拒绝 Promise�
 
 收费应用可以按需导入 ZML 的三个 kpay 插件入口，无需额外 npm 依赖。手表 App 发起购买，手机伴生服务向 KiezelPay 查询授权，购买页显示付款码和已购恢复入口。请在 KiezelPay 商户后台注册应用，把示例的 `12345` 换成该应用的 KiezelPay ID。两端使用同一份配置。
 
-在 `app.json` 的 `permissions` 中声明 `data:os.device.info`。在对应 target 的 `module.page.pages` 中加入 `page/kpay/index`，并将 `module.app-side.path` 指向 `app-side/index`。
+在 `app.json` 的 `permissions` 中声明 `data:os.device.info` 和 `device:os.local_storage`。KPay 插件使用本地存储保存手表的授权状态和购买码。在对应 target 的 `module.page.pages` 中加入 `page/kpay/index`，并将 `module.app-side.path` 指向 `app-side/index`。
 
 ```js
 // shared/kpay-config.js
