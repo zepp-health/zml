@@ -24,7 +24,7 @@ Page(
     },
 
     fileToSide() {
-      const file = this.sendFile('data://download/logo.png')
+      const file = this.sendFile('assets://image/logo.png')
       this.state.file = file
 
       file.on('progress', (progress) => {
