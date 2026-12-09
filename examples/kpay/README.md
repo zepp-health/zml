@@ -16,3 +16,7 @@
 4. 要体验试用，在商户后台配置试用时长，将 `trialEnabled` 改为 `true` 并重新构建。试用期间也可点 **Buy or restore** 提前购买。正式发布前将 `testMode` 改为 `false` 并重新构建，测试购买仅在测试模式生效。
 
 手表 [App 入口](./app.js)注册支付插件，[伴生服务](./app-side/index.js)查询授权。[首页](./page/home.js)发起购买并在返回时读取授权，[购买页](./page/kpay/index.js)由插件管理购买码、恢复地址和关闭时机。
+
+## 本地授权联调
+
+在仓库根目录执行 `node examples/test-server.mjs <Mac 的局域网 IP>`。把打印的地址放进 `shared/kpay-config.js` 的 `testServerUrl`，将 `id` 设为 `9001000843`，保留 `testMode: true`，再构建安装。让手机能访问这个局域网地址。在手表点 **Buy or restore** 并确认显示测试码 `002345`，然后在服务器终端输入 `approve`。下次查询会返回测试授权，手表应显示 **Premium unlocked**。测试授权只覆盖示例的状态流转，真实支付和商户恢复需使用 KiezelPay 测试商户。回到商户测试时清空 `testServerUrl` 并恢复商户 ID。
